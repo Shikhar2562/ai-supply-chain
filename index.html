@@ -75,6 +75,16 @@
 
   .stat {
     text-align: right;
+    cursor: pointer;
+    padding: 8px 12px;
+    border-radius: 8px;
+    transition: all 0.2s;
+    position: relative;
+  }
+
+  .stat:hover {
+    background: rgba(0,212,255,0.08);
+    transform: translateY(-2px);
   }
 
   .stat-val {
@@ -90,6 +100,131 @@
     text-transform: uppercase;
     letter-spacing: 1px;
   }
+
+  /* Stats Dialog */
+  .stats-dialog {
+    display: none;
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    background: var(--bg2);
+    border: 1px solid var(--accent);
+    border-radius: 16px;
+    padding: 24px;
+    max-width: 500px;
+    max-height: 70vh;
+    overflow-y: auto;
+    z-index: 1000;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+    animation: fadeIn 0.2s ease-out;
+  }
+
+  .stats-dialog.active {
+    display: block;
+  }
+
+  .stats-dialog-overlay {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0,0,0,0.7);
+    z-index: 999;
+    backdrop-filter: blur(4px);
+  }
+
+  .stats-dialog-overlay.active {
+    display: block;
+  }
+
+  .dialog-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .dialog-title {
+    font-size: 18px;
+    font-weight: 800;
+    color: var(--accent);
+  }
+
+  .dialog-close {
+    cursor: pointer;
+    font-size: 24px;
+    color: var(--muted);
+    background: none;
+    border: none;
+    padding: 0;
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    transition: all 0.2s;
+  }
+
+  .dialog-close:hover {
+    background: var(--border);
+    color: var(--text);
+  }
+
+  .dialog-list {
+    list-style: none;
+  }
+
+  .dialog-list-item {
+    padding: 10px 12px;
+    margin-bottom: 6px;
+    background: var(--panel);
+    border-radius: 8px;
+    font-size: 13px;
+    color: var(--text);
+    border-left: 3px solid var(--accent);
+    transition: all 0.2s;
+  }
+
+  .dialog-list-item:hover {
+    background: var(--border);
+    transform: translateX(4px);
+  }
+
+  .dialog-list-item strong {
+    color: var(--accent);
+    font-family: 'Space Mono', monospace;
+  }
+
+  .dialog-list-item.critical {
+    border-left-color: #ef4444;
+  }
+
+  .dialog-list-item.critical::before {
+    content: "⚠ ";
+    color: #ef4444;
+  }
+
+  @keyframes fadeIn {
+    from {
+      opacity: 0;
+      transform: translate(-50%, -48%);
+    }
+    to {
+      opacity: 1;
+      transform: translate(-50%, -50%);
+    }
+  }
+
+  .stats-dialog::-webkit-scrollbar { width: 6px; }
+  .stats-dialog::-webkit-scrollbar-track { background: transparent; }
+  .stats-dialog::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  .stats-dialog::-webkit-scrollbar-thumb:hover { background: var(--accent); }
 
   /* MAIN LAYOUT */
   .main {
@@ -474,20 +609,32 @@
     </div>
   </div>
   <div class="header-stats">
-    <div class="stat">
+    <div class="stat" onclick="showStatsDialog('players')">
       <div class="stat-val">29</div>
       <div class="stat-label">Key Players</div>
     </div>
-    <div class="stat">
-      <div class="stat-val">10</div>
+    <div class="stat" onclick="showStatsDialog('countries')">
+      <div class="stat-val">11</div>
       <div class="stat-label">Countries</div>
     </div>
-    <div class="stat">
-      <div class="stat-val">6</div>
+    <div class="stat" onclick="showStatsDialog('critical')">
+      <div class="stat-val">5</div>
       <div class="stat-label">Critical Choke Points</div>
     </div>
   </div>
 </header>
+
+<!-- Stats Dialog Overlay -->
+<div class="stats-dialog-overlay" id="stats-overlay" onclick="closeStatsDialog()"></div>
+
+<!-- Stats Dialog -->
+<div class="stats-dialog" id="stats-dialog">
+  <div class="dialog-header">
+    <div class="dialog-title" id="dialog-title">Title</div>
+    <button class="dialog-close" onclick="closeStatsDialog()">×</button>
+  </div>
+  <ul class="dialog-list" id="dialog-content"></ul>
+</div>
 
 <div class="main">
   <div class="map-area">
@@ -605,6 +752,9 @@
         <text text-anchor="middle" y="20" fill="#64748b" font-size="9" font-family="Space Mono">44M MT</text>
         <!-- critical ring -->
         <circle r="42" fill="none" stroke="rgba(16,185,129,0.15)" stroke-width="1" class="critical-pulse"/>
+        <!-- Critical badge -->
+        <rect x="-26" y="-52" width="52" height="16" rx="8" fill="rgba(239,68,68,0.8)"/>
+        <text x="0" y="-41" text-anchor="middle" fill="white" font-size="9" font-family="Space Mono" font-weight="700">⚠ CRITICAL</text>
       </g>
 
       <!-- 2. DR Congo -->
@@ -641,6 +791,10 @@
         <text text-anchor="middle" y="-4" fill="#ff6b35" font-size="13">🇺🇸</text>
         <text class="node-label" text-anchor="middle" y="8" fill="#e2e8f0" font-size="10">CYMER</text>
         <text text-anchor="middle" y="18" fill="#64748b" font-size="8" font-family="Space Mono">Light Source</text>
+        <circle r="32" fill="none" stroke="rgba(255,107,53,0.2)" stroke-width="1.5" class="critical-pulse"/>
+        <!-- Critical badge -->
+        <rect x="-26" y="-42" width="52" height="16" rx="8" fill="rgba(239,68,68,0.8)"/>
+        <text x="0" y="-31" text-anchor="middle" fill="white" font-size="9" font-family="Space Mono" font-weight="700">⚠ CRITICAL</text>
       </g>
 
       <!-- 6. ASML (CRITICAL) -->
@@ -927,6 +1081,9 @@
         <text text-anchor="middle" y="16" fill="#64748b" font-size="8" font-family="Space Mono">Dominion·Entergy</text>
         <text text-anchor="middle" y="26" fill="#64748b" font-size="7" font-family="Space Mono">Grid-connected power</text>
         <circle r="40" fill="none" stroke="rgba(245,158,11,0.15)" stroke-width="1.5" class="critical-pulse"/>
+        <!-- Critical badge -->
+        <rect x="-26" y="-52" width="52" height="16" rx="8" fill="rgba(239,68,68,0.8)"/>
+        <text x="0" y="-41" text-anchor="middle" fill="white" font-size="9" font-family="Space Mono" font-weight="700">⚠ CRITICAL</text>
       </g>
 
       <!-- 26. Nuclear Power (Constellation, Kairos, Talen) -->
@@ -971,7 +1128,7 @@
   <!-- SIDE PANEL -->
   <div class="side-panel">
     <div class="panel-header" id="panel-header">
-      <div class="panel-title">AI INFRA MAP</div>
+      <div class="panel-title">AI SUPPLY CHAIN ATLAS</div>
       <div class="panel-name">Select a Node</div>
       <div class="panel-sub">Click any country or company on the map</div>
     </div>
@@ -1965,6 +2122,78 @@ document.querySelectorAll('.node-circle').forEach(node => {
   node.addEventListener('mouseleave', () => {
     document.getElementById('tooltip').style.opacity = '0';
   });
+});
+
+// Stats Dialog Functions
+function showStatsDialog(type) {
+  const dialog = document.getElementById('stats-dialog');
+  const overlay = document.getElementById('stats-overlay');
+  const title = document.getElementById('dialog-title');
+  const content = document.getElementById('dialog-content');
+  
+  let items = [];
+  
+  if (type === 'players') {
+    title.textContent = '29 Key Players in AI Supply Chain';
+    items = [
+      '<strong>Raw Materials (4):</strong> China, DR Congo, Vietnam, Australia',
+      '<strong>Equipment & Fabs (7):</strong> Cymer (USA), ASML (Netherlands), TSMC (Taiwan), SMIC (China), SK Hynix (South Korea), Huawei (China), NVIDIA (USA)',
+      '<strong>AI Labs (6):</strong> OpenAI, Anthropic, Google, xAI, Open Source Models, Chinese AI Labs',
+      '<strong>Data & Labor (2):</strong> Scale AI (Kenya/India/Philippines), Web Data',
+      '<strong>Cloud & Infrastructure (6):</strong> AWS, Microsoft Azure, Google Cloud, xAI Colossus, CoreWeave, Data Center Infrastructure',
+      '<strong>Energy & Power (4):</strong> Traditional Utilities, Nuclear Power, On-Site Generation, Space-Based Future'
+    ];
+  } else if (type === 'countries') {
+    title.textContent = '11 Countries in AI Supply Chain';
+    items = [
+      '<strong>🇨🇳 China:</strong> Rare earths (60-80% refining), SMIC, Huawei, Chinese AI Labs',
+      '<strong>🇨🇩 DR Congo:</strong> Cobalt mining',
+      '<strong>🇻🇳 Vietnam:</strong> 22M MT rare earth reserves',
+      '<strong>🇦🇺 Australia:</strong> Lithium production',
+      '<strong>🇺🇸 USA:</strong> Cymer, NVIDIA, OpenAI, Anthropic, Google, xAI, Cloud providers, Energy infrastructure',
+      '<strong>🇳🇱 Netherlands:</strong> ASML (EUV monopoly)',
+      '<strong>🇹🇼 Taiwan:</strong> TSMC (2nm chip manufacturing)',
+      '<strong>🇰🇷 South Korea:</strong> SK Hynix (HBM memory)',
+      '<strong>🇰🇪 Kenya:</strong> Scale AI data annotation labor',
+      '<strong>🇮🇳 India:</strong> Scale AI data annotation labor',
+      '<strong>🇵🇭 Philippines:</strong> Scale AI data annotation labor'
+    ];
+  } else if (type === 'critical') {
+    title.textContent = '5 Critical Choke Points';
+    items = [
+      {text: '<strong>China:</strong> 60-80% of rare earth refining, 44M MT reserves. If China restricts exports, global chip production halts.', critical: true},
+      {text: '<strong>Cymer (USA):</strong> Only EUV light source supplier. ASML depends 100% on Cymer for EUV machines.', critical: true},
+      {text: '<strong>ASML (Netherlands):</strong> 100% EUV monopoly. Only company that can make machines to manufacture advanced chips.', critical: true},
+      {text: '<strong>TSMC (Taiwan):</strong> Manufactures 90%+ of advanced AI chips. Taiwan Strait conflict would collapse global AI.', critical: true},
+      {text: '<strong>Traditional Utilities:</strong> 70% of US grid built 1950s-1970s. 3-5 year wait times for new data center connections.', critical: true}
+    ];
+  }
+  
+  content.innerHTML = '';
+  items.forEach(item => {
+    const li = document.createElement('li');
+    li.className = 'dialog-list-item';
+    if (typeof item === 'object') {
+      li.innerHTML = item.text;
+      if (item.critical) li.classList.add('critical');
+    } else {
+      li.innerHTML = item;
+    }
+    content.appendChild(li);
+  });
+  
+  dialog.classList.add('active');
+  overlay.classList.add('active');
+}
+
+function closeStatsDialog() {
+  document.getElementById('stats-dialog').classList.remove('active');
+  document.getElementById('stats-overlay').classList.remove('active');
+}
+
+// Close dialog on Escape key
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closeStatsDialog();
 });
 </script>
 </body>
