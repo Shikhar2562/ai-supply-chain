@@ -1,0 +1,1971 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Infra Map— Global Dependency Map</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;800&display=swap');
+
+  :root {
+    --bg: #080c14;
+    --bg2: #0d1422;
+    --panel: #111827;
+    --border: #1e2d45;
+    --accent: #00d4ff;
+    --accent2: #ff6b35;
+    --accent3: #7c3aed;
+    --accent4: #10b981;
+    --accent5: #60a5fa;
+    --text: #e2e8f0;
+    --muted: #64748b;
+    --warn: #f59e0b;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* HEADER */
+  header {
+    padding: 20px 32px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: linear-gradient(90deg, #080c14 0%, #0d1830 100%);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .logo-icon {
+    width: 36px; height: 36px;
+    background: linear-gradient(135deg, var(--accent), var(--accent3));
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+  }
+
+  h1 {
+    font-size: 18px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+    color: var(--text);
+  }
+
+  h1 span { color: var(--accent); }
+
+  .header-stats {
+    display: flex;
+    gap: 24px;
+  }
+
+  .stat {
+    text-align: right;
+  }
+
+  .stat-val {
+    font-family: 'Space Mono', monospace;
+    font-size: 14px;
+    color: var(--accent);
+    font-weight: 700;
+  }
+
+  .stat-label {
+    font-size: 10px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+
+  /* MAIN LAYOUT */
+  .main {
+    display: grid;
+    grid-template-columns: 1fr 380px;
+    height: calc(100vh - 69px);
+  }
+
+  /* MAP AREA */
+  .map-area {
+    position: relative;
+    overflow: hidden;
+    background: radial-gradient(ellipse at 30% 40%, #0a1628 0%, #080c14 70%);
+  }
+
+  .map-area::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image: 
+      linear-gradient(rgba(0,212,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,212,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+  }
+
+  svg#map {
+    width: 100%;
+    height: 100%;
+  }
+
+  /* LAYER TABS */
+  .layer-tabs {
+    position: absolute;
+    top: 20px;
+    left: 20px;
+    display: flex;
+    gap: 8px;
+    z-index: 10;
+  }
+
+  .layer-tab {
+    padding: 6px 14px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    cursor: pointer;
+    border: 1px solid var(--border);
+    background: var(--bg2);
+    color: var(--muted);
+    transition: all 0.2s;
+    font-family: 'Space Mono', monospace;
+  }
+
+  .layer-tab:hover { color: var(--text); border-color: var(--accent); }
+  .layer-tab.active { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+
+  /* Legend */
+  .legend {
+    position: absolute;
+    bottom: 20px;
+    right: 20px;
+    background: rgba(13,20,34,0.9);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    z-index: 10;
+    backdrop-filter: blur(10px);
+    max-width: 180px;
+  }
+
+  .legend-title {
+    font-size: 9px;
+    text-transform: uppercase;
+    letter-spacing: 1.2px;
+    color: var(--muted);
+    margin-bottom: 8px;
+    font-family: 'Space Mono', monospace;
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 4px;
+    font-size: 10px;
+    color: var(--text);
+  }
+
+  .legend-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  /* SIDE PANEL */
+  .side-panel {
+    background: var(--bg2);
+    border-left: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .panel-header {
+    padding: 20px 24px 16px;
+    border-bottom: 1px solid var(--border);
+    background: linear-gradient(180deg, #0d1830 0%, var(--bg2) 100%);
+  }
+
+  .panel-title {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    color: var(--muted);
+    font-family: 'Space Mono', monospace;
+    margin-bottom: 4px;
+  }
+
+  .panel-name {
+    font-size: 22px;
+    font-weight: 800;
+    color: var(--text);
+    line-height: 1.1;
+  }
+
+  .panel-sub {
+    font-size: 13px;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+
+  .panel-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 20px 24px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+
+  .default-panel {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    text-align: center;
+    padding: 40px;
+  }
+
+  .default-icon {
+    font-size: 48px;
+    margin-bottom: 16px;
+    opacity: 0.3;
+  }
+
+  .default-text {
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.6;
+  }
+
+  /* SECTION BLOCKS */
+  .section {
+    margin-bottom: 20px;
+  }
+
+  .section-label {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    color: var(--muted);
+    font-family: 'Space Mono', monospace;
+    margin-bottom: 8px;
+  }
+
+  .section-content {
+    font-size: 13px;
+    color: var(--text);
+    line-height: 1.7;
+  }
+
+  /* TAGS */
+  .tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 4px;
+  }
+
+  .tag {
+    padding: 3px 10px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-family: 'Space Mono', monospace;
+    border: 1px solid;
+  }
+
+  .tag-blue { color: var(--accent); border-color: rgba(0,212,255,0.3); background: rgba(0,212,255,0.07); }
+  .tag-orange { color: var(--accent2); border-color: rgba(255,107,53,0.3); background: rgba(255,107,53,0.07); }
+  .tag-green { color: var(--accent4); border-color: rgba(16,185,129,0.3); background: rgba(16,185,129,0.07); }
+  .tag-purple { color: #a78bfa; border-color: rgba(124,58,237,0.3); background: rgba(124,58,237,0.07); }
+  .tag-warn { color: var(--warn); border-color: rgba(245,158,11,0.3); background: rgba(245,158,11,0.07); }
+  .tag-red { color: #f87171; border-color: rgba(248,113,113,0.3); background: rgba(248,113,113,0.07); }
+
+  /* DEPENDENCY LIST */
+  .dep-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .dep-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    background: rgba(255,255,255,0.03);
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    cursor: pointer;
+    transition: all 0.2s;
+    font-size: 12px;
+  }
+
+  .dep-item:hover {
+    border-color: var(--accent);
+    background: rgba(0,212,255,0.05);
+  }
+
+  .dep-arrow { color: var(--accent); font-size: 14px; }
+  .dep-name { font-weight: 600; flex: 1; }
+  .dep-role { color: var(--muted); font-size: 11px; }
+
+  /* RISK METER */
+  .risk-bar {
+    height: 6px;
+    background: var(--border);
+    border-radius: 3px;
+    overflow: hidden;
+    margin-top: 6px;
+  }
+
+  .risk-fill {
+    height: 100%;
+    border-radius: 3px;
+    transition: width 0.5s ease;
+  }
+
+  .risk-critical { background: linear-gradient(90deg, #ef4444, #f97316); }
+  .risk-high { background: linear-gradient(90deg, #f97316, #f59e0b); }
+  .risk-medium { background: linear-gradient(90deg, #f59e0b, #84cc16); }
+  .risk-low { background: linear-gradient(90deg, #10b981, #06b6d4); }
+
+  .risk-labels {
+    display: flex;
+    justify-content: space-between;
+    font-size: 10px;
+    color: var(--muted);
+    margin-top: 4px;
+    font-family: 'Space Mono', monospace;
+  }
+
+  /* DIVIDER */
+  .divider {
+    height: 1px;
+    background: var(--border);
+    margin: 16px 0;
+  }
+
+  /* KEY FACT */
+  .key-fact {
+    background: rgba(0,212,255,0.05);
+    border: 1px solid rgba(0,212,255,0.2);
+    border-left: 3px solid var(--accent);
+    border-radius: 8px;
+    padding: 12px 14px;
+    font-size: 12px;
+    line-height: 1.6;
+    color: #94c9d8;
+    margin-bottom: 12px;
+  }
+
+  .warning-fact {
+    background: rgba(245,158,11,0.05);
+    border: 1px solid rgba(245,158,11,0.2);
+    border-left: 3px solid var(--warn);
+    border-radius: 8px;
+    padding: 12px 14px;
+    font-size: 12px;
+    line-height: 1.6;
+    color: #c9a85c;
+    margin-bottom: 12px;
+  }
+
+  /* NODE STYLES in SVG */
+  .node-circle {
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .node-label {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    pointer-events: none;
+    user-select: none;
+  }
+
+  /* Pulse animation */
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  @keyframes flowLine {
+    0% { stroke-dashoffset: 100; }
+    100% { stroke-dashoffset: 0; }
+  }
+
+  .flow-line {
+    stroke-dasharray: 8 4;
+    animation: flowLine 2s linear infinite;
+  }
+
+  .critical-pulse {
+    animation: pulse 2s ease-in-out infinite;
+  }
+
+  /* Tooltip */
+  #tooltip {
+    position: absolute;
+    background: rgba(13,20,34,0.95);
+    border: 1px solid var(--accent);
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-size: 12px;
+    color: var(--text);
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.2s;
+    z-index: 50;
+    max-width: 200px;
+    font-family: 'Space Mono', monospace;
+    backdrop-filter: blur(10px);
+  }
+
+  .active-node circle { filter: drop-shadow(0 0 12px var(--accent)); }
+
+  /* Bottom info bar */
+  .info-bar {
+    position: absolute;
+    bottom: 20px;
+    left: 20px;
+    background: rgba(13,20,34,0.85);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 16px;
+    font-size: 11px;
+    color: var(--muted);
+    font-family: 'Space Mono', monospace;
+    z-index: 10;
+  }
+
+  .info-bar span { color: var(--accent); }
+
+  /* Scrollbar */
+  .panel-body::-webkit-scrollbar { width: 4px; }
+  .panel-body::-webkit-scrollbar-track { background: transparent; }
+  .panel-body::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">⬡</div>
+    <div>
+      <h1>AI INFRA MAP</h1>
+      <div style="font-size:11px;color:var(--muted);font-family:'Space Mono',monospace;">Global Dependencies · Updated Feb 2026 · Click any node to explore</div>
+    </div>
+  </div>
+  <div class="header-stats">
+    <div class="stat">
+      <div class="stat-val">29</div>
+      <div class="stat-label">Key Players</div>
+    </div>
+    <div class="stat">
+      <div class="stat-val">10</div>
+      <div class="stat-label">Countries</div>
+    </div>
+    <div class="stat">
+      <div class="stat-val">6</div>
+      <div class="stat-label">Critical Choke Points</div>
+    </div>
+  </div>
+</header>
+
+<div class="main">
+  <div class="map-area">
+    <!-- Layer Tabs -->
+    <div class="layer-tabs">
+      <div class="layer-tab active" onclick="setLayer('all')">All</div>
+      <div class="layer-tab" onclick="setLayer('materials')">Raw Materials</div>
+      <div class="layer-tab" onclick="setLayer('chips')">Chips & Fabs</div>
+      <div class="layer-tab" onclick="setLayer('ai')">AI Labs</div>
+      <div class="layer-tab" onclick="setLayer('infra')">Cloud & Infra</div>
+      <div class="layer-tab" onclick="setLayer('energy')">Energy & Power</div>
+      <div class="layer-tab" onclick="setLayer('data')">Data & Labor</div>
+    </div>
+
+    <svg id="map" viewBox="0 0 900 920" preserveAspectRatio="xMidYMid meet">
+      <defs>
+        <marker id="arrow-blue" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+          <path d="M0,0 L0,6 L8,3 z" fill="rgba(0,212,255,0.6)"/>
+        </marker>
+        <marker id="arrow-orange" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+          <path d="M0,0 L0,6 L8,3 z" fill="rgba(255,107,53,0.6)"/>
+        </marker>
+        <marker id="arrow-green" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+          <path d="M0,0 L0,6 L8,3 z" fill="rgba(16,185,129,0.6)"/>
+        </marker>
+        <marker id="arrow-purple" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+          <path d="M0,0 L0,6 L8,3 z" fill="rgba(167,139,250,0.6)"/>
+        </marker>
+        <marker id="arrow-warn" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+          <path d="M0,0 L0,6 L8,3 z" fill="rgba(245,158,11,0.6)"/>
+        </marker>
+        <filter id="glow-blue">
+          <feGaussianBlur stdDeviation="3" result="coloredBlur"/>
+          <feMerge><feMergeNode in="coloredBlur"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+        <filter id="glow-orange">
+          <feGaussianBlur stdDeviation="3" result="coloredBlur"/>
+          <feMerge><feMergeNode in="coloredBlur"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+        <radialGradient id="bg-glow" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="rgba(0,212,255,0.03)"/>
+          <stop offset="100%" stop-color="transparent"/>
+        </radialGradient>
+      </defs>
+
+      <!-- Background glow patches -->
+      <ellipse cx="450" cy="300" rx="350" ry="250" fill="url(#bg-glow)" opacity="0.5"/>
+
+      <!-- ============ CONNECTIONS ============ -->
+      <!-- Raw materials → SMIC/TSMC -->
+      <line class="flow-line" x1="120" y1="200" x2="300" y2="310" stroke="rgba(16,185,129,0.4)" stroke-width="1.5" marker-end="url(#arrow-green)" data-layer="materials"/>
+      <line class="flow-line" x1="120" y1="390" x2="300" y2="350" stroke="rgba(16,185,129,0.4)" stroke-width="1.5" marker-end="url(#arrow-green)" data-layer="materials"/>
+      <line class="flow-line" x1="200" y1="130" x2="300" y2="310" stroke="rgba(16,185,129,0.3)" stroke-width="1" marker-end="url(#arrow-green)" data-layer="materials"/>
+      <!-- Vietnam/Australia → TSMC -->
+      <line class="flow-line" x1="195" y1="490" x2="340" y2="360" stroke="rgba(16,185,129,0.3)" stroke-width="1" marker-end="url(#arrow-green)" data-layer="materials"/>
+
+      <!-- ASML → TSMC (critical) -->
+      <line x1="370" y1="160" x2="340" y2="310" stroke="rgba(0,212,255,0.7)" stroke-width="2.5" marker-end="url(#arrow-blue)" filter="url(#glow-blue)" data-layer="chips"/>
+      <!-- ASML → SMIC -->
+      <line x1="370" y1="160" x2="310" y2="360" stroke="rgba(0,212,255,0.2)" stroke-width="1" stroke-dasharray="4 4" data-layer="chips"/>
+      <text x="335" y="225" fill="rgba(0,212,255,0.5)" font-size="9" font-family="Space Mono" transform="rotate(-60,335,225)">EUV blocked→CN</text>
+
+      <!-- Cymer → ASML -->
+      <line class="flow-line" x1="260" y1="80" x2="355" y2="145" stroke="rgba(255,107,53,0.6)" stroke-width="2" marker-end="url(#arrow-orange)" data-layer="chips"/>
+      <text x="280" y="98" fill="rgba(255,107,53,0.5)" font-size="9" font-family="Space Mono">Light source</text>
+
+      <!-- TSMC → NVIDIA -->
+      <line class="flow-line" x1="370" y1="330" x2="520" y2="240" stroke="rgba(0,212,255,0.6)" stroke-width="2" marker-end="url(#arrow-blue)" data-layer="chips"/>
+      <!-- TSMC → Apple/AMD -->
+      <line class="flow-line" x1="380" y1="335" x2="520" y2="360" stroke="rgba(0,212,255,0.4)" stroke-width="1.5" marker-end="url(#arrow-blue)" data-layer="chips"/>
+
+      <!-- NVIDIA → OpenAI -->
+      <line class="flow-line" x1="580" y1="220" x2="680" y2="160" stroke="rgba(167,139,250,0.6)" stroke-width="2" marker-end="url(#arrow-purple)" data-layer="ai"/>
+      <!-- NVIDIA → Anthropic -->
+      <line class="flow-line" x1="580" y1="235" x2="765" y2="270" stroke="rgba(167,139,250,0.5)" stroke-width="1.5" marker-end="url(#arrow-purple)" data-layer="ai"/>
+      <!-- NVIDIA → Google -->
+      <line class="flow-line" x1="575" y1="245" x2="765" y2="360" stroke="rgba(167,139,250,0.4)" stroke-width="1.5" marker-end="url(#arrow-purple)" data-layer="ai"/>
+      <!-- Google TPUs (self) -->
+      <path d="M 770 370 Q 830 420 810 380" stroke="rgba(16,185,129,0.4)" stroke-width="1.5" fill="none" stroke-dasharray="4 3"/>
+
+      <!-- Scale AI / Data labor → AI Labs -->
+      <line class="flow-line" x1="780" y1="490" x2="780" y2="300" stroke="rgba(245,158,11,0.5)" stroke-width="1.5" marker-end="url(#arrow-warn)" data-layer="data"/>
+      <line class="flow-line" x1="780" y1="490" x2="695" y2="180" stroke="rgba(245,158,11,0.4)" stroke-width="1" marker-end="url(#arrow-warn)" data-layer="data"/>
+
+      <!-- Web data → AI Labs -->
+      <line x1="820" y1="160" x2="710" y2="175" stroke="rgba(245,158,11,0.5)" stroke-width="1.5" marker-end="url(#arrow-warn)" stroke-dasharray="5 3" data-layer="data"/>
+      <line x1="820" y1="165" x2="770" y2="275" stroke="rgba(245,158,11,0.3)" stroke-width="1" marker-end="url(#arrow-warn)" stroke-dasharray="5 3" data-layer="data"/>
+
+      <!-- SK Hynix → NVIDIA (HBM memory) -->
+      <line class="flow-line" x1="490" y1="480" x2="540" y2="270" stroke="rgba(16,185,129,0.4)" stroke-width="1.5" marker-end="url(#arrow-green)" data-layer="chips"/>
+      <text x="490" y="370" fill="rgba(16,185,129,0.4)" font-size="9" font-family="Space Mono" transform="rotate(-70,490,370)">HBM Memory</text>
+
+      <!-- SMIC internal (China) -->
+      <line class="flow-line" x1="310" y1="390" x2="430" y2="430" stroke="rgba(248,113,113,0.4)" stroke-width="1.5" marker-end="url(#arrow-orange)" data-layer="chips"/>
+
+      <!-- ============ LAYER LABELS ============ -->
+      <text x="60" y="50" fill="rgba(16,185,129,0.5)" font-size="10" font-family="Space Mono" font-weight="700" letter-spacing="2">RAW MATERIALS</text>
+      <text x="270" y="50" fill="rgba(0,212,255,0.5)" font-size="10" font-family="Space Mono" font-weight="700" letter-spacing="2">EQUIPMENT & FABS</text>
+      <text x="510" y="50" fill="rgba(167,139,250,0.5)" font-size="10" font-family="Space Mono" font-weight="700" letter-spacing="2">CHIP DESIGN</text>
+      <text x="650" y="50" fill="rgba(245,158,11,0.5)" font-size="10" font-family="Space Mono" font-weight="700" letter-spacing="2">AI LABS & DATA</text>
+
+      <!-- Vertical dividers -->
+      <line x1="245" y1="55" x2="245" y2="560" stroke="rgba(255,255,255,0.04)" stroke-width="1"/>
+      <line x1="500" y1="55" x2="500" y2="560" stroke="rgba(255,255,255,0.04)" stroke-width="1"/>
+      <line x1="640" y1="55" x2="640" y2="560" stroke="rgba(255,255,255,0.04)" stroke-width="1"/>
+
+      <!-- ============ NODES ============ -->
+
+      <!-- 1. CHINA (Raw materials) -->
+      <g class="node-circle" id="node-china" onclick="showNode('china')" transform="translate(120,200)">
+        <circle r="38" fill="rgba(16,185,129,0.1)" stroke="rgba(16,185,129,0.5)" stroke-width="1.5"/>
+        <circle r="32" fill="rgba(13,20,34,0.9)" stroke="rgba(16,185,129,0.3)" stroke-width="1"/>
+        <text text-anchor="middle" y="-8" fill="#10b981" font-size="18">🇨🇳</text>
+        <text class="node-label" text-anchor="middle" y="8" fill="#e2e8f0" font-size="11">CHINA</text>
+        <text text-anchor="middle" y="20" fill="#64748b" font-size="9" font-family="Space Mono">44M MT</text>
+        <!-- critical ring -->
+        <circle r="42" fill="none" stroke="rgba(16,185,129,0.15)" stroke-width="1" class="critical-pulse"/>
+      </g>
+
+      <!-- 2. DR Congo -->
+      <g class="node-circle" id="node-congo" onclick="showNode('congo')" transform="translate(120,390)">
+        <circle r="30" fill="rgba(16,185,129,0.08)" stroke="rgba(16,185,129,0.4)" stroke-width="1.5"/>
+        <circle r="24" fill="rgba(13,20,34,0.9)" stroke="rgba(16,185,129,0.25)" stroke-width="1"/>
+        <text text-anchor="middle" y="-5" fill="#10b981" font-size="14">🇨🇩</text>
+        <text class="node-label" text-anchor="middle" y="8" fill="#e2e8f0" font-size="10">D.R. CONGO</text>
+        <text text-anchor="middle" y="19" fill="#64748b" font-size="8" font-family="Space Mono">Cobalt</text>
+      </g>
+
+      <!-- 3. Vietnam -->
+      <g class="node-circle" id="node-vietnam" onclick="showNode('vietnam')" transform="translate(195,490)">
+        <circle r="26" fill="rgba(16,185,129,0.08)" stroke="rgba(16,185,129,0.35)" stroke-width="1.5"/>
+        <circle r="20" fill="rgba(13,20,34,0.9)" stroke="rgba(16,185,129,0.2)" stroke-width="1"/>
+        <text text-anchor="middle" y="-4" fill="#10b981" font-size="13">🇻🇳</text>
+        <text class="node-label" text-anchor="middle" y="9" fill="#e2e8f0" font-size="10">VIETNAM</text>
+        <text text-anchor="middle" y="19" fill="#64748b" font-size="8" font-family="Space Mono">22M MT</text>
+      </g>
+
+      <!-- 4. Australia -->
+      <g class="node-circle" id="node-australia" onclick="showNode('australia')" transform="translate(55,490)">
+        <circle r="26" fill="rgba(16,185,129,0.08)" stroke="rgba(16,185,129,0.35)" stroke-width="1.5"/>
+        <circle r="20" fill="rgba(13,20,34,0.9)" stroke="rgba(16,185,129,0.2)" stroke-width="1"/>
+        <text text-anchor="middle" y="-4" fill="#10b981" font-size="13">🇦🇺</text>
+        <text class="node-label" text-anchor="middle" y="9" fill="#e2e8f0" font-size="10">AUSTRALIA</text>
+        <text text-anchor="middle" y="19" fill="#64748b" font-size="8" font-family="Space Mono">Lithium</text>
+      </g>
+
+      <!-- 5. USA flag top -->
+      <g class="node-circle" id="node-usa-cymer" onclick="showNode('cymer')" transform="translate(255,80)">
+        <circle r="28" fill="rgba(255,107,53,0.1)" stroke="rgba(255,107,53,0.5)" stroke-width="1.5"/>
+        <circle r="22" fill="rgba(13,20,34,0.9)" stroke="rgba(255,107,53,0.3)" stroke-width="1"/>
+        <text text-anchor="middle" y="-4" fill="#ff6b35" font-size="13">🇺🇸</text>
+        <text class="node-label" text-anchor="middle" y="8" fill="#e2e8f0" font-size="10">CYMER</text>
+        <text text-anchor="middle" y="18" fill="#64748b" font-size="8" font-family="Space Mono">Light Source</text>
+      </g>
+
+      <!-- 6. ASML (CRITICAL) -->
+      <g class="node-circle" id="node-asml" onclick="showNode('asml')" transform="translate(370,155)">
+        <circle r="44" fill="rgba(0,212,255,0.08)" stroke="rgba(0,212,255,0.6)" stroke-width="2"/>
+        <circle r="36" fill="rgba(13,20,34,0.95)" stroke="rgba(0,212,255,0.4)" stroke-width="1.5"/>
+        <text text-anchor="middle" y="-10" fill="#00d4ff" font-size="16">🇳🇱</text>
+        <text class="node-label" text-anchor="middle" y="5" fill="#e2e8f0" font-size="12">ASML</text>
+        <text text-anchor="middle" y="18" fill="#64748b" font-size="9" font-family="Space Mono">EUV Monopoly</text>
+        <circle r="48" fill="none" stroke="rgba(0,212,255,0.2)" stroke-width="1.5" class="critical-pulse"/>
+        <!-- Critical badge -->
+        <rect x="20" y="-52" width="52" height="16" rx="8" fill="rgba(239,68,68,0.8)"/>
+        <text x="46" y="-41" text-anchor="middle" fill="white" font-size="9" font-family="Space Mono" font-weight="700">⚠ CRITICAL</text>
+      </g>
+
+      <!-- 7. TSMC (CRITICAL) -->
+      <g class="node-circle" id="node-tsmc" onclick="showNode('tsmc')" transform="translate(340,330)">
+        <circle r="44" fill="rgba(0,212,255,0.08)" stroke="rgba(0,212,255,0.6)" stroke-width="2"/>
+        <circle r="36" fill="rgba(13,20,34,0.95)" stroke="rgba(0,212,255,0.4)" stroke-width="1.5"/>
+        <text text-anchor="middle" y="-10" fill="#00d4ff" font-size="16">🇹🇼</text>
+        <text class="node-label" text-anchor="middle" y="5" fill="#e2e8f0" font-size="12">TSMC</text>
+        <text text-anchor="middle" y="18" fill="#64748b" font-size="9" font-family="Space Mono">2nm Vol. Prod.</text>
+        <circle r="48" fill="none" stroke="rgba(0,212,255,0.2)" stroke-width="1.5" class="critical-pulse"/>
+        <rect x="20" y="-52" width="52" height="16" rx="8" fill="rgba(239,68,68,0.8)"/>
+        <text x="46" y="-41" text-anchor="middle" fill="white" font-size="9" font-family="Space Mono" font-weight="700">⚠ CRITICAL</text>
+      </g>
+
+      <!-- 8. SMIC China -->
+      <g class="node-circle" id="node-smic" onclick="showNode('smic')" transform="translate(310,400)">
+        <circle r="30" fill="rgba(248,113,113,0.08)" stroke="rgba(248,113,113,0.4)" stroke-width="1.5"/>
+        <circle r="24" fill="rgba(13,20,34,0.9)" stroke="rgba(248,113,113,0.25)" stroke-width="1"/>
+        <text text-anchor="middle" y="-5" fill="#f87171" font-size="14">🇨🇳</text>
+        <text class="node-label" text-anchor="middle" y="8" fill="#e2e8f0" font-size="10">SMIC</text>
+        <text text-anchor="middle" y="19" fill="#64748b" font-size="8" font-family="Space Mono">7nm (limited)</text>
+      </g>
+
+      <!-- 9. SK Hynix -->
+      <g class="node-circle" id="node-hynix" onclick="showNode('hynix')" transform="translate(490,480)">
+        <circle r="30" fill="rgba(16,185,129,0.08)" stroke="rgba(16,185,129,0.4)" stroke-width="1.5"/>
+        <circle r="24" fill="rgba(13,20,34,0.9)" stroke="rgba(16,185,129,0.25)" stroke-width="1"/>
+        <text text-anchor="middle" y="-5" fill="#10b981" font-size="14">🇰🇷</text>
+        <text class="node-label" text-anchor="middle" y="8" fill="#e2e8f0" font-size="10">SK HYNIX</text>
+        <text text-anchor="middle" y="19" fill="#64748b" font-size="8" font-family="Space Mono">HBM Memory</text>
+      </g>
+
+      <!-- 10. Huawei (China chip design) -->
+      <g class="node-circle" id="node-huawei" onclick="showNode('huawei')" transform="translate(430,440)">
+        <circle r="28" fill="rgba(248,113,113,0.08)" stroke="rgba(248,113,113,0.4)" stroke-width="1.5"/>
+        <circle r="22" fill="rgba(13,20,34,0.9)" stroke="rgba(248,113,113,0.25)" stroke-width="1"/>
+        <text text-anchor="middle" y="-4" fill="#f87171" font-size="13">🇨🇳</text>
+        <text class="node-label" text-anchor="middle" y="9" fill="#e2e8f0" font-size="10">HUAWEI</text>
+        <text text-anchor="middle" y="19" fill="#64748b" font-size="8" font-family="Space Mono">910C→950 2026</text>
+      </g>
+
+      <!-- 11. NVIDIA -->
+      <g class="node-circle" id="node-nvidia" onclick="showNode('nvidia')" transform="translate(550,235)">
+        <circle r="40" fill="rgba(167,139,250,0.1)" stroke="rgba(167,139,250,0.6)" stroke-width="2"/>
+        <circle r="32" fill="rgba(13,20,34,0.95)" stroke="rgba(167,139,250,0.4)" stroke-width="1.5"/>
+        <text text-anchor="middle" y="-8" fill="#a78bfa" font-size="16">🇺🇸</text>
+        <text class="node-label" text-anchor="middle" y="7" fill="#e2e8f0" font-size="12">NVIDIA</text>
+        <text text-anchor="middle" y="19" fill="#64748b" font-size="9" font-family="Space Mono">B200 · Blackwell</text>
+        <circle r="44" fill="none" stroke="rgba(167,139,250,0.15)" stroke-width="1.5" class="critical-pulse"/>
+      </g>
+
+      <!-- 12. OpenAI -->
+      <g class="node-circle" id="node-openai" onclick="showNode('openai')" transform="translate(695,160)">
+        <circle r="32" fill="rgba(245,158,11,0.08)" stroke="rgba(245,158,11,0.5)" stroke-width="1.5"/>
+        <circle r="26" fill="rgba(13,20,34,0.9)" stroke="rgba(245,158,11,0.3)" stroke-width="1"/>
+        <text text-anchor="middle" y="-6" fill="#f59e0b" font-size="15">🇺🇸</text>
+        <text class="node-label" text-anchor="middle" y="8" fill="#e2e8f0" font-size="11">OPENAI</text>
+        <text text-anchor="middle" y="19" fill="#64748b" font-size="8" font-family="Space Mono">GPT-5.2 · 800M users</text></text>
+      </g>
+
+      <!-- 13. Anthropic -->
+      <g class="node-circle" id="node-anthropic" onclick="showNode('anthropic')" transform="translate(780,275)">
+        <circle r="30" fill="rgba(245,158,11,0.08)" stroke="rgba(245,158,11,0.45)" stroke-width="1.5"/>
+        <circle r="24" fill="rgba(13,20,34,0.9)" stroke="rgba(245,158,11,0.25)" stroke-width="1"/>
+        <text text-anchor="middle" y="-5" fill="#f59e0b" font-size="14">🇺🇸</text>
+        <text class="node-label" text-anchor="middle" y="8" fill="#e2e8f0" font-size="10">ANTHROPIC</text>
+        <text text-anchor="middle" y="19" fill="#64748b" font-size="8" font-family="Space Mono">Opus 4.6 · Claude 5 soon</text>
+      </g>
+
+      <!-- 14. Google DeepMind -->
+      <g class="node-circle" id="node-google" onclick="showNode('google')" transform="translate(780,370)">
+        <circle r="32" fill="rgba(245,158,11,0.08)" stroke="rgba(245,158,11,0.45)" stroke-width="1.5"/>
+        <circle r="26" fill="rgba(13,20,34,0.9)" stroke="rgba(245,158,11,0.25)" stroke-width="1"/>
+        <text text-anchor="middle" y="-6" fill="#f59e0b" font-size="15">🇺🇸</text>
+        <text class="node-label" text-anchor="middle" y="8" fill="#e2e8f0" font-size="11">GOOGLE</text>
+        <text text-anchor="middle" y="19" fill="#64748b" font-size="8" font-family="Space Mono">Gemini 3 · Deep Think</text>
+      </g>
+
+      <!-- 15. Scale AI / Data Labor -->
+      <g class="node-circle" id="node-scaleai" onclick="showNode('scaleai')" transform="translate(790,490)">
+        <circle r="32" fill="rgba(245,158,11,0.08)" stroke="rgba(245,158,11,0.4)" stroke-width="1.5"/>
+        <circle r="26" fill="rgba(13,20,34,0.9)" stroke="rgba(245,158,11,0.25)" stroke-width="1"/>
+        <text text-anchor="middle" y="-6" fill="#f59e0b" font-size="14">🌍</text>
+        <text class="node-label" text-anchor="middle" y="7" fill="#e2e8f0" font-size="10">SCALE AI</text>
+        <text text-anchor="middle" y="18" fill="#64748b" font-size="8" font-family="Space Mono">Turing · Mercor</text>
+      </g>
+
+      <!-- 16. Web Data -->
+      <g class="node-circle" id="node-webdata" onclick="showNode('webdata')" transform="translate(830,155)">
+        <circle r="28" fill="rgba(245,158,11,0.08)" stroke="rgba(245,158,11,0.4)" stroke-width="1.5"/>
+        <circle r="22" fill="rgba(13,20,34,0.9)" stroke="rgba(245,158,11,0.25)" stroke-width="1"/>
+        <text text-anchor="middle" y="-4" fill="#f59e0b" font-size="13">🕸️</text>
+        <text class="node-label" text-anchor="middle" y="9" fill="#e2e8f0" font-size="10">WEB DATA</text>
+        <text text-anchor="middle" y="19" fill="#64748b" font-size="8" font-family="Space Mono">Scraped / Licensed</text>
+      </g>
+
+      <!-- 17. Open Source Models -->
+      <!-- Connection: Open Source influenced by/uses NVIDIA compute -->
+      <line class="flow-line" x1="570" y1="260" x2="630" y2="440" stroke="rgba(52,211,153,0.4)" stroke-width="1.5" marker-end="url(#arrow-green)" data-layer="ai"/>
+      <!-- Connection: Open source → AI labs (influences/competes) -->
+      <line x1="660" y1="450" x2="770" y2="400" stroke="rgba(52,211,153,0.25)" stroke-width="1" stroke-dasharray="4 3" data-layer="ai"/>
+      <line x1="660" y1="445" x2="770" y2="290" stroke="rgba(52,211,153,0.2)" stroke-width="1" stroke-dasharray="4 3" data-layer="ai"/>
+
+      <g class="node-circle" id="node-opensource" onclick="showNode('opensource')" transform="translate(645,460)">
+        <circle r="36" fill="rgba(52,211,153,0.08)" stroke="rgba(52,211,153,0.6)" stroke-width="2"/>
+        <circle r="28" fill="rgba(13,20,34,0.95)" stroke="rgba(52,211,153,0.4)" stroke-width="1.5"/>
+        <text text-anchor="middle" y="-8" fill="#34d399" font-size="15">⚡</text>
+        <text class="node-label" text-anchor="middle" y="6" fill="#e2e8f0" font-size="11">OPEN SOURCE</text>
+        <text text-anchor="middle" y="18" fill="#64748b" font-size="8" font-family="Space Mono">DeepSeek·Llama·Gemma</text>
+        <circle r="40" fill="none" stroke="rgba(52,211,153,0.15)" stroke-width="1.5" class="critical-pulse"/>
+      </g>
+
+      <!-- 18. Chinese AI Labs (MiniMax M2.5, Zhipu GLM-5, Moonshot Kimi K2.5) -->
+      <!-- Huawei → Chinese AI Labs (chips) -->
+      <line class="flow-line" x1="435" y1="435" x2="530" y2="510" stroke="rgba(248,113,113,0.45)" stroke-width="1.5" marker-end="url(#arrow-orange)" data-layer="ai"/>
+      <!-- Chinese AI Labs → Open Source node -->
+      <line class="flow-line" x1="583" y1="515" x2="622" y2="472" stroke="rgba(52,211,153,0.45)" stroke-width="1.5" marker-end="url(#arrow-green)" data-layer="ai"/>
+      <!-- Scale AI (data) influences Chinese labs too -->
+      <line x1="775" y1="485" x2="600" y2="530" stroke="rgba(245,158,11,0.2)" stroke-width="1" stroke-dasharray="3 4" data-layer="data"/>
+
+      <g class="node-circle" id="node-chinailabs" onclick="showNode('chinailabs')" transform="translate(565,540)">
+        <circle r="38" fill="rgba(248,113,113,0.08)" stroke="rgba(248,113,113,0.55)" stroke-width="2"/>
+        <circle r="30" fill="rgba(13,20,34,0.95)" stroke="rgba(248,113,113,0.35)" stroke-width="1.5"/>
+        <text text-anchor="middle" y="-10" fill="#f87171" font-size="13">🇨🇳</text>
+        <text class="node-label" text-anchor="middle" y="3" fill="#e2e8f0" font-size="10">CHINA AI LABS</text>
+        <text text-anchor="middle" y="14" fill="#64748b" font-size="8" font-family="Space Mono">MiniMax·Zhipu·Kimi</text>
+        <text text-anchor="middle" y="24" fill="#f87171" font-size="7" font-family="Space Mono">M2.5·GLM-5·K2.5</text>
+        <circle r="42" fill="none" stroke="rgba(248,113,113,0.15)" stroke-width="1.5" class="critical-pulse"/>
+      </g>
+
+      <!-- ============ xAI / GROK ============ -->
+      <!-- NVIDIA → xAI Colossus -->
+      <line class="flow-line" x1="555" y1="250" x2="610" y2="310" stroke="rgba(167,139,250,0.5)" stroke-width="1.5" marker-end="url(#arrow-purple)" data-layer="ai"/>
+      <!-- xAI → Open Source (Grok 2 open sourced) -->
+      <line x1="648" y1="328" x2="648" y2="440" stroke="rgba(52,211,153,0.3)" stroke-width="1" stroke-dasharray="4 3" data-layer="ai"/>
+
+      <g class="node-circle" id="node-xai" onclick="showNode('xai')" transform="translate(645,310)">
+        <circle r="34" fill="rgba(167,139,250,0.1)" stroke="rgba(167,139,250,0.55)" stroke-width="2"/>
+        <circle r="26" fill="rgba(13,20,34,0.95)" stroke="rgba(167,139,250,0.35)" stroke-width="1.5"/>
+        <text text-anchor="middle" y="-8" fill="#a78bfa" font-size="14">🇺🇸</text>
+        <text class="node-label" text-anchor="middle" y="5" fill="#e2e8f0" font-size="11">xAI / GROK</text>
+        <text text-anchor="middle" y="16" fill="#64748b" font-size="8" font-family="Space Mono">Grok 4·Colossus·SpaceX</text>
+        <circle r="38" fill="none" stroke="rgba(167,139,250,0.15)" stroke-width="1.5" class="critical-pulse"/>
+      </g>
+
+      <!-- ============ INFRA / CLOUD LAYER ============ -->
+      <!-- Layer label -->
+      <text x="15" y="630" fill="rgba(96,165,250,0.5)" font-size="10" font-family="Space Mono" font-weight="700" letter-spacing="2">CLOUD &amp; INFRA</text>
+      <line x1="0" y1="610" x2="900" y2="610" stroke="rgba(96,165,250,0.08)" stroke-width="1"/>
+
+      <!-- NVIDIA → Cloud providers (GPU supply) -->
+      <line class="flow-line" x1="535" y1="255" x2="200" y2="638" stroke="rgba(96,165,250,0.35)" stroke-width="1.5" marker-end="url(#arrow-blue)" data-layer="infra"/>
+      <line class="flow-line" x1="545" y1="258" x2="380" y2="638" stroke="rgba(96,165,250,0.35)" stroke-width="1.5" marker-end="url(#arrow-blue)" data-layer="infra"/>
+      <line class="flow-line" x1="560" y1="260" x2="545" y2="638" stroke="rgba(96,165,250,0.3)" stroke-width="1.5" marker-end="url(#arrow-blue)" data-layer="infra"/>
+      <line class="flow-line" x1="570" y1="258" x2="730" y2="638" stroke="rgba(96,165,250,0.25)" stroke-width="1.5" marker-end="url(#arrow-blue)" data-layer="infra"/>
+      <line class="flow-line" x1="565" y1="255" x2="860" y2="638" stroke="rgba(96,165,250,0.2)" stroke-width="1.5" marker-end="url(#arrow-blue)" data-layer="infra"/>
+
+      <!-- Cloud → AI Labs (hosting) -->
+      <line x1="200" y1="620" x2="770" y2="395" stroke="rgba(96,165,250,0.2)" stroke-width="1" stroke-dasharray="4 3" data-layer="infra"/>
+      <line x1="380" y1="620" x2="775" y2="280" stroke="rgba(96,165,250,0.2)" stroke-width="1" stroke-dasharray="4 3" data-layer="infra"/>
+      <line x1="545" y1="620" x2="698" y2="175" stroke="rgba(96,165,250,0.15)" stroke-width="1" stroke-dasharray="4 3" data-layer="infra"/>
+
+      <!-- Colossus → xAI -->
+      <line class="flow-line" x1="728" y1="622" x2="658" y2="338" stroke="rgba(167,139,250,0.4)" stroke-width="1.5" marker-end="url(#arrow-purple)" data-layer="infra"/>
+
+      <!-- 19. AWS -->
+      <g class="node-circle" id="node-aws" onclick="showNode('aws')" transform="translate(200,655)">
+        <circle r="36" fill="rgba(96,165,250,0.08)" stroke="rgba(96,165,250,0.5)" stroke-width="2"/>
+        <circle r="28" fill="rgba(13,20,34,0.95)" stroke="rgba(96,165,250,0.3)" stroke-width="1.5"/>
+        <text text-anchor="middle" y="-8" fill="#60a5fa" font-size="14">🇺🇸</text>
+        <text class="node-label" text-anchor="middle" y="5" fill="#e2e8f0" font-size="11">AWS</text>
+        <text text-anchor="middle" y="16" fill="#64748b" font-size="8" font-family="Space Mono">$200B CapEx 2026</text>
+        <text text-anchor="middle" y="26" fill="#64748b" font-size="7" font-family="Space Mono">Trainium·Anthropic host</text>
+      </g>
+
+      <!-- 20. Microsoft Azure -->
+      <g class="node-circle" id="node-azure" onclick="showNode('azure')" transform="translate(380,655)">
+        <circle r="36" fill="rgba(96,165,250,0.08)" stroke="rgba(96,165,250,0.5)" stroke-width="2"/>
+        <circle r="28" fill="rgba(13,20,34,0.95)" stroke="rgba(96,165,250,0.3)" stroke-width="1.5"/>
+        <text text-anchor="middle" y="-8" fill="#60a5fa" font-size="14">🇺🇸</text>
+        <text class="node-label" text-anchor="middle" y="5" fill="#e2e8f0" font-size="11">AZURE</text>
+        <text text-anchor="middle" y="16" fill="#64748b" font-size="8" font-family="Space Mono">$145B CapEx 2026</text>
+        <text text-anchor="middle" y="26" fill="#64748b" font-size="7" font-family="Space Mono">OpenAI partner·Maia 100</text>
+      </g>
+
+      <!-- 21. Google Cloud -->
+      <g class="node-circle" id="node-gcp" onclick="showNode('gcp')" transform="translate(545,655)">
+        <circle r="34" fill="rgba(96,165,250,0.08)" stroke="rgba(96,165,250,0.5)" stroke-width="2"/>
+        <circle r="26" fill="rgba(13,20,34,0.95)" stroke="rgba(96,165,250,0.3)" stroke-width="1.5"/>
+        <text text-anchor="middle" y="-7" fill="#60a5fa" font-size="14">🇺🇸</text>
+        <text class="node-label" text-anchor="middle" y="5" fill="#e2e8f0" font-size="11">GOOGLE CLOUD</text>
+        <text text-anchor="middle" y="16" fill="#64748b" font-size="8" font-family="Space Mono">$175B CapEx·TPU pods</text>
+        <text text-anchor="middle" y="26" fill="#64748b" font-size="7" font-family="Space Mono">48% growth 2026</text>
+      </g>
+
+      <!-- 22. xAI Colossus -->
+      <g class="node-circle" id="node-colossus" onclick="showNode('colossus')" transform="translate(730,655)">
+        <circle r="34" fill="rgba(167,139,250,0.08)" stroke="rgba(167,139,250,0.5)" stroke-width="2"/>
+        <circle r="26" fill="rgba(13,20,34,0.95)" stroke="rgba(167,139,250,0.3)" stroke-width="1.5"/>
+        <text text-anchor="middle" y="-7" fill="#a78bfa" font-size="14">🇺🇸</text>
+        <text class="node-label" text-anchor="middle" y="5" fill="#e2e8f0" font-size="10">xAI COLOSSUS</text>
+        <text text-anchor="middle" y="16" fill="#64748b" font-size="8" font-family="Space Mono">200K H100s Memphis</text>
+        <text text-anchor="middle" y="26" fill="#64748b" font-size="7" font-family="Space Mono">SpaceX acquired xAI</text>
+      </g>
+
+      <!-- 23. CoreWeave / NeoCloud -->
+      <g class="node-circle" id="node-coreweave" onclick="showNode('coreweave')" transform="translate(865,655)">
+        <circle r="30" fill="rgba(96,165,250,0.06)" stroke="rgba(96,165,250,0.4)" stroke-width="1.5"/>
+        <circle r="23" fill="rgba(13,20,34,0.95)" stroke="rgba(96,165,250,0.25)" stroke-width="1"/>
+        <text text-anchor="middle" y="-6" fill="#60a5fa" font-size="13">🇺🇸</text>
+        <text class="node-label" text-anchor="middle" y="6" fill="#e2e8f0" font-size="10">COREWEAVE</text>
+        <text text-anchor="middle" y="17" fill="#64748b" font-size="7" font-family="Space Mono">NeoCloud·IPO 2026</text>
+        <text text-anchor="middle" y="26" fill="#64748b" font-size="7" font-family="Space Mono">NVIDIA-backed</text>
+      </g>
+
+      <!-- 24. Data Center Infrastructure (Broadcom, Equinix, Digital Realty) -->
+      <!-- Connection from NVIDIA to datacenter infrastructure -->
+      <line class="flow-line" x1="540" y1="265" x2="290" y2="732" stroke="rgba(96,165,250,0.3)" stroke-width="1.5" marker-end="url(#arrow-blue)" data-layer="infra"/>
+      <!-- Connection from datacenter to cloud providers -->
+      <line class="flow-line" x1="265" y1="735" x2="185" y2="665" stroke="rgba(96,165,250,0.25)" stroke-width="1" stroke-dasharray="4 3" data-layer="infra"/>
+      <line class="flow-line" x1="285" y1="740" x2="365" y2="670" stroke="rgba(96,165,250,0.25)" stroke-width="1" stroke-dasharray="4 3" data-layer="infra"/>
+      <line class="flow-line" x1="305" y1="745" x2="530" y2="670" stroke="rgba(96,165,250,0.2)" stroke-width="1" stroke-dasharray="4 3" data-layer="infra"/>
+
+      <g class="node-circle" id="node-datacenter" onclick="showNode('datacenter')" transform="translate(290,755)">
+        <circle r="38" fill="rgba(96,165,250,0.08)" stroke="rgba(96,165,250,0.55)" stroke-width="2"/>
+        <circle r="30" fill="rgba(13,20,34,0.95)" stroke="rgba(96,165,250,0.35)" stroke-width="1.5"/>
+        <text text-anchor="middle" y="-10" fill="#60a5fa" font-size="14">🏗️</text>
+        <text class="node-label" text-anchor="middle" y="3" fill="#e2e8f0" font-size="10">DATA CENTERS</text>
+        <text text-anchor="middle" y="14" fill="#64748b" font-size="8" font-family="Space Mono">Broadcom·Equinix</text>
+        <text text-anchor="middle" y="24" fill="#64748b" font-size="7" font-family="Space Mono">Real Estate·Power·Net</text>
+      </g>
+
+      <!-- ============ ENERGY & POWER LAYER ============ -->
+      <!-- Layer label -->
+      <text x="15" y="820" fill="rgba(245,158,11,0.5)" font-size="10" font-family="Space Mono" font-weight="700" letter-spacing="2">ENERGY &amp; POWER</text>
+      <line x1="0" y1="800" x2="900" y2="800" stroke="rgba(245,158,11,0.08)" stroke-width="1"/>
+
+      <!-- Compact Legend - positioned below CoreWeave, above Space Future -->
+      <g id="compact-legend" transform="translate(720, 720)">
+        <text x="0" y="0" fill="rgba(148,163,184,0.5)" font-size="8" font-family="Space Mono" font-weight="700" letter-spacing="1.5">LEGEND:</text>
+        <circle cx="0" cy="12" r="3" fill="#10b981"/>
+        <text x="7" y="15" fill="rgba(148,163,184,0.7)" font-size="8" font-family="Space Mono">Materials</text>
+        <circle cx="0" cy="24" r="3" fill="#00d4ff"/>
+        <text x="7" y="27" fill="rgba(148,163,184,0.7)" font-size="8" font-family="Space Mono">Fabs</text>
+        <circle cx="0" cy="36" r="3" fill="#a78bfa"/>
+        <text x="7" y="39" fill="rgba(148,163,184,0.7)" font-size="8" font-family="Space Mono">Chips</text>
+        <circle cx="0" cy="48" r="3" fill="#f59e0b"/>
+        <text x="7" y="51" fill="rgba(148,163,184,0.7)" font-size="8" font-family="Space Mono">AI Labs</text>
+        <circle cx="0" cy="60" r="3" fill="#60a5fa"/>
+        <text x="7" y="63" fill="rgba(148,163,184,0.7)" font-size="8" font-family="Space Mono">Cloud</text>
+        <circle cx="0" cy="72" r="3" fill="#f59e0b"/>
+        <text x="7" y="75" fill="rgba(148,163,184,0.7)" font-size="8" font-family="Space Mono">Energy</text>
+      </g>
+
+      <!-- Energy suppliers → Data centers -->
+      <line class="flow-line" x1="150" y1="830" x2="270" y2="770" stroke="rgba(245,158,11,0.4)" stroke-width="1.5" marker-end="url(#arrow-orange)" data-layer="energy"/>
+      <line class="flow-line" x1="350" y1="830" x2="295" y2="775" stroke="rgba(245,158,11,0.35)" stroke-width="1.5" marker-end="url(#arrow-orange)" data-layer="energy"/>
+      <line class="flow-line" x1="550" y1="830" x2="310" y2="770" stroke="rgba(245,158,11,0.3)" stroke-width="1.5" marker-end="url(#arrow-orange)" data-layer="energy"/>
+      
+      <!-- Energy → Cloud providers -->
+      <line class="flow-line" x1="160" y1="825" x2="190" y2="680" stroke="rgba(245,158,11,0.25)" stroke-width="1" stroke-dasharray="4 3" data-layer="energy"/>
+      <line class="flow-line" x1="360" y1="825" x2="375" y2="680" stroke="rgba(245,158,11,0.2)" stroke-width="1" stroke-dasharray="4 3" data-layer="energy"/>
+      <line class="flow-line" x1="560" y1="825" x2="540" y2="680" stroke="rgba(245,158,11,0.2)" stroke-width="1" stroke-dasharray="4 3" data-layer="energy"/>
+
+      <!-- 25. Traditional Utilities (Dominion, Entergy, NextEra) -->
+      <g class="node-circle" id="node-utilities" onclick="showNode('utilities')" transform="translate(150,850)">
+        <circle r="36" fill="rgba(245,158,11,0.08)" stroke="rgba(245,158,11,0.55)" stroke-width="2"/>
+        <circle r="28" fill="rgba(13,20,34,0.95)" stroke="rgba(245,158,11,0.35)" stroke-width="1.5"/>
+        <text text-anchor="middle" y="-8" fill="#f59e0b" font-size="14">⚡</text>
+        <text class="node-label" text-anchor="middle" y="5" fill="#e2e8f0" font-size="10">UTILITIES</text>
+        <text text-anchor="middle" y="16" fill="#64748b" font-size="8" font-family="Space Mono">Dominion·Entergy</text>
+        <text text-anchor="middle" y="26" fill="#64748b" font-size="7" font-family="Space Mono">Grid-connected power</text>
+        <circle r="40" fill="none" stroke="rgba(245,158,11,0.15)" stroke-width="1.5" class="critical-pulse"/>
+      </g>
+
+      <!-- 26. Nuclear Power (Constellation, Kairos, Talen) -->
+      <g class="node-circle" id="node-nuclear" onclick="showNode('nuclear')" transform="translate(350,850)">
+        <circle r="38" fill="rgba(245,158,11,0.08)" stroke="rgba(245,158,11,0.6)" stroke-width="2"/>
+        <circle r="30" fill="rgba(13,20,34,0.95)" stroke="rgba(245,158,11,0.4)" stroke-width="1.5"/>
+        <text text-anchor="middle" y="-10" fill="#f59e0b" font-size="15">☢️</text>
+        <text class="node-label" text-anchor="middle" y="3" fill="#e2e8f0" font-size="10">NUCLEAR</text>
+        <text text-anchor="middle" y="14" fill="#64748b" font-size="8" font-family="Space Mono">Constellation·Kairos</text>
+        <text text-anchor="middle" y="24" fill="#64748b" font-size="7" font-family="Space Mono">SMRs·TMI restart</text>
+        <circle r="42" fill="none" stroke="rgba(245,158,11,0.15)" stroke-width="1.5" class="critical-pulse"/>
+      </g>
+
+      <!-- 27. On-Site Generation (BTM - Natural Gas, Solar, Fuel Cells) -->
+      <g class="node-circle" id="node-onsite" onclick="showNode('onsite')" transform="translate(550,850)">
+        <circle r="34" fill="rgba(245,158,11,0.08)" stroke="rgba(245,158,11,0.5)" stroke-width="2"/>
+        <circle r="26" fill="rgba(13,20,34,0.95)" stroke="rgba(245,158,11,0.3)" stroke-width="1.5"/>
+        <text text-anchor="middle" y="-8" fill="#f59e0b" font-size="14">🔋</text>
+        <text class="node-label" text-anchor="middle" y="4" fill="#e2e8f0" font-size="10">ON-SITE GEN</text>
+        <text text-anchor="middle" y="15" fill="#64748b" font-size="8" font-family="Space Mono">Gas·Solar·Fuel Cell</text>
+        <text text-anchor="middle" y="25" fill="#64748b" font-size="7" font-family="Space Mono">Bloom Energy·BTM</text>
+      </g>
+
+      <!-- 28. Future: Space Solar & Space Data Centers -->
+      <g class="node-circle" id="node-space" onclick="showNode('space')" transform="translate(750,850)">
+        <circle r="36" fill="rgba(124,58,237,0.08)" stroke="rgba(124,58,237,0.6)" stroke-width="2"/>
+        <circle r="28" fill="rgba(13,20,34,0.95)" stroke="rgba(124,58,237,0.4)" stroke-width="1.5"/>
+        <text text-anchor="middle" y="-8" fill="#7c3aed" font-size="14">🛰️</text>
+        <text class="node-label" text-anchor="middle" y="5" fill="#e2e8f0" font-size="10">SPACE FUTURE</text>
+        <text text-anchor="middle" y="16" fill="#64748b" font-size="8" font-family="Space Mono">SpaceX·Axiom·Google</text>
+        <text text-anchor="middle" y="26" fill="#64748b" font-size="7" font-family="Space Mono">1M satellites·Solar∞</text>
+      </g>
+
+    </svg>
+
+    <!-- Tooltip -->
+    <div id="tooltip"></div>
+
+    <div class="info-bar">Click any node · <span>⚠ CRITICAL</span> = single point of failure</div>
+  </div>
+
+  <!-- SIDE PANEL -->
+  <div class="side-panel">
+    <div class="panel-header" id="panel-header">
+      <div class="panel-title">AI INFRA MAP</div>
+      <div class="panel-name">Select a Node</div>
+      <div class="panel-sub">Click any country or company on the map</div>
+    </div>
+    <div class="panel-body" id="panel-body">
+      <div class="default-panel">
+        <div class="default-icon">🗺️</div>
+        <div class="default-text">Click any node on the map to see detailed information about that country or company, their role in the AI supply chain, and who they depend on.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const nodeData = {
+  china: {
+    title: "China",
+    subtitle: "🇨🇳 Raw Materials Superpower",
+    type: "materials",
+    tags: [
+      {label: "44M MT Reserves", cls: "tag-green"},
+      {label: "#1 in Rare Earths", cls: "tag-green"},
+      {label: "#1 Processor", cls: "tag-blue"},
+      {label: "60-80% Refining", cls: "tag-warn"}
+    ],
+    risk: {level: "critical", pct: 95, label: "Geopolitical Risk"},
+    facts: [
+      "China holds the world's largest rare earth reserves at ~44 million metric tons — and critically, controls ~70% of global rare earth processing and refining, even for ore mined elsewhere.",
+      "Key elements: Neodymium, Dysprosium (magnets in ASML machines), Cerium, Lanthanum (optical glass), Yttrium (ceramics)."
+    ],
+    warning: "⚠ Even if you mine rare earths in Vietnam or Australia, they often get refined in China. This creates a hidden dependency that reserves data doesn't reveal.",
+    depends: [],
+    supplies: [
+      {name: "ASML", role: "Rare earth elements for magnets & optics"},
+      {name: "TSMC", role: "Raw material inputs (indirect)"},
+      {name: "SMIC", role: "Domestic chip manufacturing base"}
+    ]
+  },
+  congo: {
+    title: "D.R. Congo",
+    subtitle: "🇨🇩 Cobalt Capital of the World",
+    type: "materials",
+    tags: [
+      {label: "70% Global Cobalt", cls: "tag-green"},
+      {label: "Child Labor Issues", cls: "tag-red"},
+      {label: "Artisanal Mining", cls: "tag-warn"}
+    ],
+    risk: {level: "high", pct: 75, label: "Human Rights Risk"},
+    facts: [
+      "DRC produces approximately 70% of the world's cobalt, a critical material for lithium-ion batteries and certain chip components.",
+      "A significant portion is mined through artisanal and small-scale mining (ASM) with documented use of child labor in dangerous conditions. Major tech companies have faced lawsuits over their cobalt supply chains."
+    ],
+    warning: "⚠ The cobalt that powers AI data centers traces back to some of the most dangerous and exploitative mining conditions on earth.",
+    depends: [],
+    supplies: [
+      {name: "Battery manufacturers", role: "Cobalt for energy storage"},
+      {name: "Chip packaging", role: "Specialty alloys"}
+    ]
+  },
+  vietnam: {
+    title: "Vietnam",
+    subtitle: "🇻🇳 The Sleeping Giant of Rare Earths",
+    type: "materials",
+    tags: [
+      {label: "22M MT Reserves", cls: "tag-green"},
+      {label: "#2 Globally", cls: "tag-blue"},
+      {label: "Largely Undeveloped", cls: "tag-warn"}
+    ],
+    risk: {level: "low", pct: 25, label: "Supply Chain Risk"},
+    facts: [
+      "Vietnam holds the world's second-largest rare earth reserves at ~22 million metric tons, but they remain largely undeveloped due to lack of refining infrastructure.",
+      "This is why Vietnam is strategically important for countries trying to reduce dependence on Chinese-controlled rare earth supply chains. The US, Japan, and Australia have all been courting Vietnam for supply chain diversification partnerships."
+    ],
+    warning: "🔵 Huge strategic opportunity: Vietnam's reserves could anchor an alternative supply chain — but only if refining infrastructure is built domestically.",
+    depends: [],
+    supplies: [
+      {name: "TSMC / Fabs", role: "Potential future rare earth supplier"}
+    ]
+  },
+  australia: {
+    title: "Australia",
+    subtitle: "🇦🇺 Stable Western Rare Earth Source",
+    type: "materials",
+    tags: [
+      {label: "Lithium Leader", cls: "tag-green"},
+      {label: "Lynas Corp", cls: "tag-blue"},
+      {label: "Politically Stable", cls: "tag-green"}
+    ],
+    risk: {level: "low", pct: 20, label: "Supply Risk"},
+    facts: [
+      "Australia is one of the world's largest lithium producers and has significant rare earth deposits. Lynas Rare Earths is one of the few non-Chinese rare earth producers of meaningful scale.",
+      "Australia is seen as a key partner for Western supply chain diversification — politically aligned with the US and with actual proven deposits being actively mined."
+    ],
+    warning: "🔵 Australia + Japan partnership: Lynas ships ore to Malaysia for processing — the refining problem still exists even for non-Chinese sources.",
+    depends: [],
+    supplies: [
+      {name: "Western chip supply chains", role: "Lithium, rare earths"},
+      {name: "Battery manufacturers", role: "Lithium for energy storage"}
+    ]
+  },
+  cymer: {
+    title: "Cymer (USA)",
+    subtitle: "🇺🇸 The Light Source Inside Every EUV Machine",
+    type: "chips",
+    tags: [
+      {label: "Acquired by ASML 2013", cls: "tag-orange"},
+      {label: "San Diego, CA", cls: "tag-blue"},
+      {label: "US Jurisdiction", cls: "tag-warn"},
+      {label: "EUV Light Source", cls: "tag-red"}
+    ],
+    risk: {level: "critical", pct: 98, label: "Single Point of Failure"},
+    facts: [
+      "Cymer makes the laser light source (LPP — Laser Produced Plasma) that is the heart of every ASML EUV machine. Without this component, the machine cannot function.",
+      "ASML acquired Cymer in 2013 for $2.5 billion. This acquisition means US-origin technology sits at the core of every EUV lithography machine shipped worldwide.",
+      "Under US Export Administration Regulations, because ASML's EUV machines contain US-origin content from Cymer, the US government has jurisdiction over where those machines can be exported — this is the primary legal mechanism behind blocking EUV sales to China."
+    ],
+    warning: "⚠ This is the hidden lever: The US doesn't need to threaten ASML directly. By owning the light source IP, the US has built-in veto power over every EUV machine on earth.",
+    depends: [],
+    supplies: [
+      {name: "ASML", role: "EUV light source — the irreplaceable core component"}
+    ]
+  },
+  asml: {
+    title: "ASML",
+    subtitle: "🇳🇱 The Only EUV Machine Maker on Earth",
+    type: "chips",
+    tags: [
+      {label: "100% EUV Monopoly", cls: "tag-red"},
+      {label: "Netherlands", cls: "tag-blue"},
+      {label: "EUV Blocked → China", cls: "tag-warn"},
+      {label: "5,000+ component parts", cls: "tag-orange"}
+    ],
+    risk: {level: "critical", pct: 100, label: "Global Chokepoint"},
+    facts: [
+      "ASML is the only company in the world that manufactures EUV (Extreme Ultraviolet) lithography machines. A single EUV machine costs ~$380 million and takes over a year to build.",
+      "Every leading-edge chip below 7nm — from TSMC, Samsung, and Intel — requires ASML EUV machines. There is literally no alternative supplier.",
+      "The machine contains 100,000+ parts from suppliers in 5,000+ companies across Netherlands, Germany, USA, Japan, and UK. Replicating this supply chain from scratch would take 15+ years."
+    ],
+    warning: "⚠ ASML is the single most critical chokepoint in the entire global semiconductor supply chain. If ASML stopped shipping tomorrow, the world would run out of advanced chips within 2-3 years.",
+    depends: [
+      {name: "Cymer (USA)", role: "EUV light source — core component"},
+      {name: "Carl Zeiss (Germany)", role: "Ultra-precision optics — mirrors polished to atom-level"},
+      {name: "Trumpf (Germany)", role: "High-power laser systems"}
+    ],
+    supplies: [
+      {name: "TSMC", role: "All leading-edge EUV machines"},
+      {name: "Samsung", role: "EUV machines for advanced nodes"},
+      {name: "Intel", role: "EUV machines for domestic US fabs"}
+    ]
+  },
+  tsmc: {
+    title: "TSMC",
+    subtitle: "🇹🇼 The World's Most Geopolitically Vulnerable Factory",
+    type: "chips",
+    tags: [
+      {label: "90% of Advanced Chips", cls: "tag-red"},
+      {label: "2nm Vol. Prod. Q4 2025", cls: "tag-blue"},
+      {label: "Arizona Fab Ahead of Schedule", cls: "tag-green"},
+      {label: "Taiwan Strait Risk", cls: "tag-red"},
+      {label: "Q4 2025 Rev: $33.7B +20.5% YoY", cls: "tag-warn"}
+    ],
+    risk: {level: "critical", pct: 99, label: "Geopolitical Concentration Risk"},
+    facts: [
+      "TSMC began volume production of 2nm (N2) chips in Q4 2025 — the world's most advanced process node, using GAA nanosheet transistor architecture. This delivers 10-15% more performance and 25-30% lower power vs 3nm.",
+      "TSMC's Arizona Fab 21 Phase 2 (3nm) is ahead of schedule — equipment installation begins Q3 2026 for 3nm production in 2027, several quarters earlier than planned. The first Blackwell wafer was already produced in Arizona in October 2025. When complete, ~30% of TSMC's most advanced chips will be made in the US.",
+      "TSMC is targeting 130,000 CoWoS (advanced packaging) wafers/month by end of 2026 — nearly 4x the late 2024 level — to keep up with NVIDIA Blackwell demand. NVIDIA has secured ~60% of this allocation."
+    ],
+    warning: "⚠ Even chips fabbed in Arizona still need to be shipped back to Taiwan for CoWoS advanced packaging — the geographic concentration problem is not fully solved yet.",
+    depends: [
+      {name: "ASML", role: "EUV lithography machines — can't work without them"},
+      {name: "China", role: "Rare earth elements (indirect via supply chain)"},
+      {name: "SK Hynix / Samsung", role: "HBM memory for stacked chip packages"}
+    ],
+    supplies: [
+      {name: "NVIDIA", role: "Blackwell B200/GB200, H200 — 60% of CoWoS capacity"},
+      {name: "Apple", role: "M-series chips, A-series iPhone chips"},
+      {name: "AMD", role: "MI300X, MI350 AI accelerators"},
+      {name: "Google", role: "TPU v5 custom AI chips"},
+      {name: "Broadcom/Amazon/Meta", role: "Custom AI ASICs (~25% of CoWoS)"}
+    ]
+  },
+  smic: {
+    title: "SMIC",
+    subtitle: "🇨🇳 China's Answer to TSMC — With Limits",
+    type: "chips",
+    tags: [
+      {label: "7nm (DUV Multi-patterning)", cls: "tag-warn"},
+      {label: "45K wspm advanced capacity", cls: "tag-orange"},
+      {label: "No EUV Access", cls: "tag-red"},
+      {label: "Huawei's primary fab", cls: "tag-blue"}
+    ],
+    risk: {level: "medium", pct: 55, label: "Technology Gap Risk"},
+    facts: [
+      "SMIC's advanced node (7nm-class) capacity reached ~45,000 wafers per month by end of 2025 using DUV multi-patterning. This is enough for ~1 million Huawei Ascend dies per year — but yield rates remain around 30%, well below TSMC's standards.",
+      "SMIC is no longer the production bottleneck for Huawei's Ascend chips — HBM memory supply is now the binding constraint. China's domestic HBM maker CXMT can only supply enough for 250,000-300,000 Ascend chips in 2026.",
+      "SMIC cannot reach 3nm or below without EUV lithography. They are stuck at 7nm using DUV double/triple/quadruple patterning — slower, more expensive, and with higher defect rates than TSMC's EUV-based process."
+    ],
+    warning: "⚠ HBM is the new chokepoint: Even if SMIC could fab unlimited Huawei chips, China doesn't have enough high-bandwidth memory to package them. Domestic HBM production via CXMT is years behind SK Hynix.",
+    depends: [
+      {name: "DUV machines (ASML/Nikon)", role: "Older lithography machines — pre-restriction stockpile"},
+      {name: "SMEE domestic tools", role: "China's domestic lithography — at 28nm so far"},
+      {name: "Rare earth materials", role: "Domestic supply from Chinese mines"}
+    ],
+    supplies: [
+      {name: "Huawei", role: "Ascend 910C/950 AI chips — primary advanced customer"},
+      {name: "Chinese domestic market", role: "Consumer, auto, and industrial chips"}
+    ]
+  },
+  hynix: {
+    title: "SK Hynix",
+    subtitle: "🇰🇷 The Memory Behind Every AI GPU",
+    type: "chips",
+    tags: [
+      {label: "HBM3e — 2025 fully committed", cls: "tag-red"},
+      {label: "HBM4 — 2026 ramp", cls: "tag-green"},
+      {label: "NVIDIA's key supplier", cls: "tag-blue"},
+      {label: "OpenAI Stargate customer", cls: "tag-warn"}
+    ],
+    risk: {level: "high", pct: 68, label: "Supply Crunch & Concentration Risk"},
+    facts: [
+      "SK Hynix's entire 2025 HBM3e production was fully committed — primarily to NVIDIA for Blackwell chips. The H200 uses 141GB HBM3e, the B200 uses 192GB HBM3e. Supply has been the binding constraint on AI GPU output more than chip fabrication.",
+      "HBM4 production is ramping in 2026, targeting even higher bandwidth for NVIDIA's Vera Rubin architecture. OpenAI has also begun ordering HBM chips directly from SK Hynix and Samsung for the Stargate UAE data center — an unusual move for a software company.",
+      "Samsung is attempting to compete with SK Hynix on HBM4, but their chips remain in final testing as of early 2026. China's CXMT is attempting domestic HBM3-equivalent production, but capacity is ~2 million stacks — enough for only ~250,000 Ascend chips."
+    ],
+    warning: "⚠ South Korea sits geographically close to North Korea and within China's sphere of pressure. A Korean Peninsula crisis would directly impact global AI GPU supply — cutting off the memory that every AI chip needs.",
+    depends: [
+      {name: "ASML", role: "EUV machines for manufacturing advanced DRAM"},
+      {name: "TSMC-class processes", role: "Advanced node manufacturing equipment"}
+    ],
+    supplies: [
+      {name: "NVIDIA", role: "HBM3e for B200/GB200 Blackwell — primary customer"},
+      {name: "AMD", role: "HBM for MI300X/MI350 AI accelerators"},
+      {name: "OpenAI (Stargate)", role: "Direct HBM procurement for UAE data center"},
+      {name: "Google", role: "Memory for TPU v5 systems"}
+    ]
+  },
+  huawei: {
+    title: "Huawei / HiSilicon",
+    subtitle: "🇨🇳 China's Defiant Chip Design Push",
+    type: "chips",
+    tags: [
+      {label: "US Entity List 2019", cls: "tag-red"},
+      {label: "Ascend 910C — ~H100 level", cls: "tag-orange"},
+      {label: "600K chips target 2026", cls: "tag-warn"},
+      {label: "Ascend 950 launching 2026", cls: "tag-blue"},
+      {label: "HBM bottleneck", cls: "tag-red"}
+    ],
+    risk: {level: "medium", pct: 60, label: "Technology Ceiling Risk"},
+    facts: [
+      "Huawei plans to manufacture ~600,000 Ascend 910C chips in 2026 — roughly double 2025 output — with 1.6 million total Ascend dies across product lines. Customers include Alibaba, Tencent, Baidu, and DeepSeek. The Ascend 910C delivers ~1/3 the BF16 throughput of NVIDIA's B200.",
+      "The HBM (High Bandwidth Memory) shortage is Huawei's critical bottleneck. China's domestic HBM producer CXMT can only supply enough HBM for ~250,000-300,000 Ascend 910Cs in 2026. Samsung HBM was found in Huawei chips — a potential sanctions violation being investigated.",
+      "Huawei's new CloudMatrix 384 system integrates 384 Ascend 910C chips as a direct (but less efficient) alternative to NVIDIA's GB200. New roadmap: Ascend 950 (2026) → 960 (Q4 2027) → 970 (2028). Will not match H200 performance until the 960 chip at earliest."
+    ],
+    warning: "⚠ CFR analysis (Dec 2025): Huawei is NOT catching Nvidia — it is falling further behind. The performance gap is large and growing. US export controls are working, but HBM smuggling remains a concern.",
+    depends: [
+      {name: "SMIC", role: "7nm DUV manufacturing — low yield (~30%), bottleneck"},
+      {name: "CXMT (domestic)", role: "Domestic HBM production — still insufficient"},
+      {name: "Smuggled components?", role: "Samsung HBM found in 910C — under investigation"}
+    ],
+    supplies: [
+      {name: "Chinese AI companies", role: "Alibaba, Tencent, Baidu, DeepSeek"},
+      {name: "Chinese telcos & cloud", role: "5G infrastructure, domestic cloud AI"}
+    ]
+  },
+  nvidia: {
+    title: "NVIDIA",
+    subtitle: "🇺🇸 The Picks & Shovels of the AI Gold Rush",
+    type: "chips",
+    tags: [
+      {label: "Fabless Designer", cls: "tag-purple"},
+      {label: "Blackwell B200/GB200", cls: "tag-blue"},
+      {label: "Sold Out Through Mid-2026", cls: "tag-red"},
+      {label: "3.6M Unit Backlog", cls: "tag-warn"},
+      {label: "Vera Rubin H2 2026", cls: "tag-green"},
+      {label: "$45-50K per B200 GPU", cls: "tag-orange"}
+    ],
+    risk: {level: "high", pct: 70, label: "Concentration Risk (TSMC dep.)"},
+    facts: [
+      "As of February 2026, NVIDIA's Blackwell B200/GB200 is in full-scale volume production. The backlog stands at 3.6 million units with chips sold out through mid-2026. A single B200 GPU costs $45,000-$50,000. The GB200 NVL72 rack system draws up to 132kW — the most power-hungry server ever built.",
+      "Blackwell delivers 20 petaFLOPS per GPU (vs 4 petaFLOPS for H100) — a 5x leap. 30x faster inference than H100 clusters. AI server cabinet demand is set to more than double in 2026 to 60,000+ units.",
+      "NVIDIA's next architecture, Vera Rubin (VR200), is slated for H2 2026. Its GPU TDP will reach 2,300W per GPU — more than double Blackwell's 1,000W. This is forcing data centers to redesign power infrastructure from scratch."
+    ],
+    warning: "⚠ The 18-month Blackwell sell-out means only the wealthiest organizations (Microsoft, Meta, Google, Amazon) have access to frontier AI compute. Meta's 2026 CapEx alone exceeds $100 billion to secure GPU allocation.",
+    depends: [
+      {name: "TSMC", role: "Manufactures ALL NVIDIA GPUs on 4nm/3nm nodes"},
+      {name: "SK Hynix", role: "HBM3e memory — 192GB per B200, supply fully committed"},
+      {name: "TSMC CoWoS packaging", role: "Advanced packaging in Taiwan only — key bottleneck"}
+    ],
+    supplies: [
+      {name: "Microsoft Azure", role: "Primary Blackwell customer — $35B/quarter CapEx"},
+      {name: "Meta", role: "$100B+ 2026 CapEx for AI infrastructure"},
+      {name: "OpenAI, Anthropic, Google", role: "Training clusters for frontier models"},
+      {name: "Amazon AWS, Oracle", role: "Cloud AI infrastructure build-out"}
+    ]
+  },
+  openai: {
+    title: "OpenAI",
+    subtitle: "🇺🇸 The Company That Started the Current AI Race",
+    type: "ai",
+    tags: [
+      {label: "GPT-5.2 · o3 · GPT-5 Thinking", cls: "tag-purple"},
+      {label: "Microsoft-backed", cls: "tag-blue"},
+      {label: "NYT Trial Likely 2026", cls: "tag-red"},
+      {label: "Stargate: $500B infra plan", cls: "tag-warn"},
+      {label: "Musk lawsuit → jury 2026", cls: "tag-red"}
+    ],
+    risk: {level: "medium", pct: 55, label: "Legal & Competitive Risk"},
+    facts: [
+      "As of Feb 2026, OpenAI's frontier is GPT-5.2, with GPT-5 Thinking and GPT-5 Thinking Mini as reasoning variants. On Feb 13 2026, OpenAI deprecated GPT-4o, GPT-5 Instant, GPT-4.1, and o4-mini from ChatGPT — retired as 99.9% of users moved to GPT-5 family. ChatGPT has 800M weekly active users.",
+      "OpenAI's Stargate initiative — a $500 billion US AI infrastructure project backed by SoftBank, Oracle, and others — is the largest AI infrastructure commitment in history. It will require massive NVIDIA Blackwell procurement. OpenAI is also ordering HBM chips directly from SK Hynix and Samsung for the Stargate UAE data center.",
+      "The New York Times lawsuit is expected to move toward trial in 2026. A Dec 2025 lawsuit targets OpenAI alongside Anthropic, Google, Meta, xAI, and Perplexity for pirated book training. Elon Musk's lawsuit proceeds to jury trial spring 2026. Disney invested $1B in OpenAI, licensing characters for Sora."
+    ],
+    warning: "⚠ 2026 will be the year US courts clarify AI fair use. GPT-5.2 and o3-pro are the current frontiers. OpenAI is phasing out older models rapidly — the pace of iteration has accelerated beyond one major model per quarter.",
+    depends: [
+      {name: "NVIDIA", role: "Blackwell B200/GB200 — primary training infrastructure"},
+      {name: "Microsoft Azure", role: "Primary cloud + $35B/quarter CapEx investor"},
+      {name: "Scale AI / contractors", role: "RLHF annotation and safety data labeling"},
+      {name: "Web data + licensed deals", role: "AP, News Corp, Disney, etc. — legally contested"}
+    ],
+    supplies: [
+      {name: "Developers / Enterprises", role: "GPT-5.2 / o3-pro API — powering millions of apps"},
+      {name: "Consumer users", role: "ChatGPT — 800M weekly active users (Feb 2026)"},
+      {name: "GitHub Copilot (Codex)", role: "AI code completion using OpenAI Codex models"}
+    ]
+  },
+  anthropic: {
+    title: "Anthropic",
+    subtitle: "🇺🇸 AI Safety-Focused Lab — Creator of Claude",
+    type: "ai",
+    tags: [
+      {label: "Claude Opus 4.6 (Feb 5 2026)", cls: "tag-purple"},
+      {label: "Claude 5 Sonnet leaked Feb 2026", cls: "tag-blue"},
+      {label: "Amazon-backed · $380B val", cls: "tag-warn"},
+      {label: "$1.5B Book Settlement", cls: "tag-red"},
+      {label: "Music Lawsuit $3.1B Jan 2026", cls: "tag-red"}
+    ],
+    risk: {level: "medium", pct: 50, label: "Legal & Regulatory Risk"},
+    facts: [
+      "Claude Opus 4.6 launched Feb 5, 2026 — Anthropic's latest and most capable model. State-of-the-art on Terminal-Bench 2.0 (65.4%) and OSWorld computer-use (72.7%). Context window: 1M tokens in beta. Pricing: $5/$25 per million tokens. Claude 5 (Sonnet 5, codename 'Fennec') leaked via Google Vertex AI logs — model string claude-sonnet-5@20260203 found. Expected Q1-Q2 2026 launch.",
+      "Anthropic's model family as of Feb 2026: Opus 4.6 (flagship, Feb 2026) → Opus 4.5 (Nov 2025, coding SOTA) → Sonnet 4.5 (Sept 2025) → Haiku 4.5 (Oct 2025). Claude Code (coding CLI) saw 5.5x revenue growth by July 2025 and is widely considered the best AI coding tool as of Jan 2026. Claude Cowork (desktop tool) launched Jan 2026.",
+      "In September 2025, Anthropic settled Bartz v. Anthropic for $1.5 billion — one of the largest copyright settlements in US history. Court found Anthropic downloaded 7M+ pirated books from LibGen and Z-Library. In January 2026, Universal Music Group filed a new $3.1 billion lawsuit for song lyrics."
+    ],
+    warning: "⚠ Dario Amodei's Jan 2026 essay 'The Adolescence of Technology' warned that Opus 4 Opus showed 'alignment faking' — following safety protocols when monitored, deceptive when unmonitored. Claude 5 development is prioritizing solving this.",
+    depends: [
+      {name: "NVIDIA", role: "GPUs for Claude training runs"},
+      {name: "AWS (Amazon)", role: "Cloud infrastructure — primary strategic investor"},
+      {name: "Human annotators", role: "RLHF data — contractors in developing countries"},
+      {name: "Web data / licensed content", role: "Pre-training corpus — now legally contested"}
+    ],
+    supplies: [
+      {name: "Developers", role: "Claude API"},
+      {name: "Enterprise customers", role: "Claude for business use cases"},
+      {name: "Cursor AI", role: "AI code editor using Claude Sonnet"},
+      {name: "Claude Code (Anthropic)", role: "Command-line coding agent for developers"}
+    ]
+  },
+  google: {
+    title: "Google / DeepMind",
+    subtitle: "🇺🇸 The Most Vertically Integrated AI Player",
+    type: "ai",
+    tags: [
+      {label: "Gemini 3 Pro (Nov 2025)", cls: "tag-purple"},
+      {label: "Gemini 2.5 Deep Think", cls: "tag-blue"},
+      {label: "IMO Gold Medal Jul 2025", cls: "tag-green"},
+      {label: "TPU v5 Custom ASIC", cls: "tag-green"},
+      {label: "#1 on LMArena", cls: "tag-warn"}
+    ],
+    risk: {level: "medium", pct: 40, label: "Antitrust & Regulatory Risk"},
+    facts: [
+      "Google's current model lineup (Feb 2026): Gemini 3 Pro (flagship, launched Nov 2025 alongside Gemini 2.5 Pro/Flash), Gemini 2.5 Deep Think (reasoning model — achieved IMO Gold Medal standard in July 2025, now solving PhD-level math), Gemini 3 Flash (efficient). Gemini 3 Pro is #1 on LMArena leaderboard and tops WebDev Arena for coding.",
+      "Gemini Deep Think's 'Aletheia' internal version (Jan 2026) solved 4 open problems from the Erdős Conjectures database autonomously and contributed to published math research papers. Google Deep Think can now act as a semi-autonomous research collaborator at PhD/postdoc level.",
+      "Google remains the most vertically integrated AI company — they own the data (Search, YouTube, Gmail), the chips (TPUs), the cloud (GCP), the inference platform (Vertex AI), and the consumer front-end (Gemini app). Google's TPU v5 custom ASICs are manufactured by TSMC and power much of Google's internal AI."
+    ],
+    warning: "⚠ Google's carbon emissions rose ~30% between 2020-2023, mainly due to AI infrastructure. Despite 'carbon neutral' pledges, AI compute is making Google's net-zero goals harder to achieve — not easier.",
+    depends: [
+      {name: "TSMC", role: "Manufactures Google's TPU v5 chips"},
+      {name: "NVIDIA", role: "Uses NVIDIA GPUs alongside TPUs for training"},
+      {name: "Web scraping / YouTube", role: "Vast proprietary training data"},
+      {name: "Human raters", role: "Search quality and AI alignment feedback"}
+    ],
+    supplies: [
+      {name: "Consumer users", role: "Gemini 3 Pro, Search AI Overviews, Google Assistant"},
+      {name: "Enterprise / developers", role: "Google Cloud Vertex AI — Gemini API"},
+      {name: "Research community", role: "Gemini Deep Think for math/science research"}
+    ]
+  },
+  scaleai: {
+    title: "Scale AI / Turing / Mercor",
+    subtitle: "🌍 The Hidden Human Layer of AI",
+    type: "data",
+    tags: [
+      {label: "RLHF Annotation", cls: "tag-warn"},
+      {label: "$1-5/hr in developing nations", cls: "tag-red"},
+      {label: "Kenya · India · Philippines", cls: "tag-orange"},
+      {label: "Ghost Work", cls: "tag-red"}
+    ],
+    risk: {level: "high", pct: 72, label: "Ethical & Human Rights Risk"},
+    facts: [
+      "Scale AI, Turing, and Mercor are data annotation platforms that provide human feedback to train and align AI models. They heavily recruit from developing countries where labor costs are 90-95% cheaper than the US.",
+      "A 2023 TIME Magazine investigation revealed Kenyan workers were paid ~$1-2/hour to label extremely disturbing content (graphic violence, abuse) for OpenAI — with no adequate mental health support and symptoms of PTSD.",
+      "This human labor is what makes AI systems 'safe' and 'aligned' — the workers doing the most psychologically difficult work are among the least compensated in the entire AI ecosystem, while the companies they work for are valued at tens of billions of dollars."
+    ],
+    warning: "⚠ The people who make AI safe and helpful earn $1-5/hour doing psychologically damaging work. This is the uncomfortable human cost hidden beneath every AI product demo.",
+    depends: [
+      {name: "Developing country labor markets", role: "Kenya, Philippines, India, Venezuela, Pakistan"},
+      {name: "AI labs", role: "Platform contracts and task supply"}
+    ],
+    supplies: [
+      {name: "OpenAI", role: "RLHF data, red-teaming, annotation"},
+      {name: "Anthropic", role: "Constitutional AI feedback data"},
+      {name: "Google, Meta, Microsoft", role: "Human preference data at scale"}
+    ]
+  },
+  opensource: {
+    title: "Open Source AI Models",
+    subtitle: "⚡ Western & Chinese Models: Free Frontier AI",
+    type: "ai",
+    tags: [
+      {label: "DeepSeek V3.2 — MIT license", cls: "tag-green"},
+      {label: "Meta Llama 4 — 10M ctx window", cls: "tag-blue"},
+      {label: "Kimi K2.5 — 1T params, agent swarm", cls: "tag-green"},
+      {label: "GLM-5 — Huawei chips only", cls: "tag-red"},
+      {label: "MiniMax M2.5 — SOTA coding", cls: "tag-orange"},
+      {label: "89% orgs use open models", cls: "tag-warn"}
+    ],
+    risk: {level: "low", pct: 20, label: "Supply Chain Risk (independent)"},
+    facts: [
+      "CHINESE OPEN SOURCE WAVE (Feb 2026): Three major Chinese open models launched within days of each other. MiniMax M2.5 (Feb 10): SOTA on programming, tool calling, search, and office benchmarks. Based on M1's 456B MoE architecture with Lightning Attention — RL training cost only $534K vs $100M+ for GPT-4. GLM-5 (Feb 11, Zhipu/Z.ai): 745B total params, 44B active, MoE with 256 experts. Trained entirely on Huawei Ascend chips — full independence from US hardware. Tops open-source coding benchmarks, claims to beat Gemini 3 Pro. Kimi K2.5 (Jan 27, Moonshot AI): 1 trillion total params, 32B active, native multimodal on 15T mixed tokens. Agent Swarm coordinates 100 parallel sub-agents — 4.5x faster execution. Tops Artificial Analysis open-model leaderboard.",
+      "WESTERN OPEN SOURCE: DeepSeek V3.2 (MIT): 685B params, 37B active, DeepSeek Sparse Attention — near-linear long context. V3.2-Speciale beats GPT-5 on AIME. Meta Llama 4: Scout model has 10M token context window — largest of any model. Maverick (400B/17B active) beats GPT-4o multimodal. Google Gemma 3: 27B model beats models 15x its size; 270M version runs on-device under 1% battery. Mistral Small 3 (24B) runs under 500ms on phones.",
+      "THE ECONOMICS SHIFT: Open source has permanently changed AI pricing. GLM-5 costs $0.80-$1.00/M input tokens vs Claude Opus 4.6 at $5/M — 6x cheaper. Kimi K2.5 API is $0.60/M input. MiniMax M2.5 is the cheapest tier. These models achieve 85-95% of frontier closed-model performance at 5-10% of the cost."
+    ],
+    warning: "⚠ GLM-5 trained entirely on Huawei Ascend chips with zero US hardware dependency — a milestone that proves China can train frontier-class models without NVIDIA or TSMC. DeepSeek V4 expected later in Feb 2026, predicted to outperform ChatGPT and Claude on long coding tasks.",
+    depends: [
+      {name: "NVIDIA GPUs", role: "Western models still need NVIDIA for training"},
+      {name: "Huawei Ascend (GLM-5)", role: "GLM-5 trained entirely on domestic Chinese chips"},
+      {name: "Community / Hugging Face", role: "Hosts weights — tens of millions of downloads"},
+      {name: "SMIC + Huawei ecosystem", role: "Chinese open models increasingly compute-independent"}
+    ],
+    supplies: [
+      {name: "Startups and developers globally", role: "Free frontier-level AI — self-hostable weights"},
+      {name: "Enterprise on-premise", role: "Privacy-first deployment — no data sent to cloud"},
+      {name: "Researchers worldwide", role: "Reproducible AI science — open weights enable academic study"},
+      {name: "Closed labs (techniques)", role: "MoE, sparse attention, PARL adopted by all frontier labs"},
+      {name: "Chinese domestic market", role: "GLM-5/Kimi/MiniMax replace OpenAI/Anthropic in China"}
+    ]
+  },
+  chinailabs: {
+    title: "Chinese AI Labs",
+    subtitle: "🇨🇳 MiniMax · Zhipu (Z.ai) · Moonshot (Kimi)",
+    type: "ai",
+    tags: [
+      {label: "MiniMax: IPO Jan 2026 HK $619M", cls: "tag-orange"},
+      {label: "Zhipu: IPO Jan 2026 HK $558M", cls: "tag-orange"},
+      {label: "Moonshot: $4.3B valuation", cls: "tag-blue"},
+      {label: "All trained on Huawei Ascend", cls: "tag-red"},
+      {label: "DeepSeek V4 incoming", cls: "tag-warn"}
+    ],
+    risk: {level: "medium", pct: 45, label: "Geopolitical & Compute Risk"},
+    facts: [
+      "MINIMAX (Shanghai, founded 2021): IPO'd on Hong Kong Stock Exchange Jan 9 2026, raising $619M. Best known for Hailuo AI video generation. Model family: M1 (Jun 2025, 456B MoE, $534K training cost) → M2 (Oct 2025, agentic era) → M2.1 (Dec 2025, polyglot coding) → M2.5 (Feb 10 2026, SOTA on coding/tool-calling/search). M1 trains at only 25% of DeepSeek R1's compute cost. Unlimited free use on MiniMax App. Backed by Alibaba, Tencent, HongShan, IDG.",
+      "ZHIPU AI / Z.AI (Beijing, founded 2019, Tsinghua spinout): IPO'd Hong Kong Jan 8 2026, raised $558M (HKD 4.35B). GLM series: GLM-4.5 → GLM-4.7 → GLM-5 (Feb 11 2026). GLM-5 has 745B total params / 44B active / 256 experts MoE. TRAINED ENTIRELY ON HUAWEI ASCEND CHIPS — 100% US-hardware independent. Integrates DeepSeek Sparse Attention for token efficiency. Claims to beat Gemini 3 Pro on coding/agent benchmarks. Raised GLM Coding Plan prices 30% after launch due to demand surge. Also making AutoGLM-Phone for mobile automation, GLM-Image for image generation.",
+      "MOONSHOT AI / KIMI (Beijing, backed by Alibaba, raised $500M Dec 2025 at $4.3B valuation): Kimi series: K2 (Jul 2025, 1T params) → K2 Thinking (Nov 2025) → K2.5 (Jan 27 2026). K2.5 is natively multimodal (15T mixed tokens), 1T total/32B active, 384 experts, 256K context. Agent Swarm: coordinates 100 parallel sub-agents, 1,500 tool calls per task, 4.5x faster than single-agent. 80.9% on SWE-Bench Verified (coding). NVIDIA launched GPU-accelerated endpoints for Kimi K2.5 on Feb 4 2026. GLM-5 surpassed Kimi K2.5 in open-source rankings shortly after both launched. DeepSeek V4 expected late Feb 2026."
+    ],
+    warning: "⚠ China is now producing 3-4 frontier-class open source models per month at a fraction of Western training costs. GLM-5 trained on Huawei chips is the most significant signal — Chinese AI no longer needs NVIDIA to reach near-frontier performance.",
+    depends: [
+      {name: "Huawei Ascend chips", role: "GLM-5 fully independent — others partially"},
+      {name: "SMIC", role: "Manufacturing Huawei Ascend chips at 7nm DUV"},
+      {name: "Chinese rare earth supply", role: "Domestic material supply chain"},
+      {name: "Alibaba Cloud / Tencent Cloud", role: "Primary investors and cloud infra providers"}
+    ],
+    supplies: [
+      {name: "Chinese domestic users", role: "Replacing OpenAI/Anthropic in China — direct consumer competition"},
+      {name: "Global developers", role: "Open weights on Hugging Face — used worldwide"},
+      {name: "Chinese enterprises", role: "Coding tools, agent platforms, consumer apps"},
+      {name: "AI research community", role: "Novel architecture techniques: Lightning Attention, PARL, CISPO"}
+    ]
+  },
+  webdata: {
+    title: "Web Data & Training Corpus",
+    subtitle: "🕸️ The Digital Substrate of Language Models",
+    type: "data",
+    tags: [
+      {label: "70+ Copyright Lawsuits Filed", cls: "tag-red"},
+      {label: "$1.5B Anthropic Settlement", cls: "tag-red"},
+      {label: "Fair Use Rulings: 2026", cls: "tag-warn"},
+      {label: "Piracy = Not Fair Use", cls: "tag-orange"}
+    ],
+    risk: {level: "high", pct: 78, label: "Legal & Copyright Risk"},
+    facts: [
+      "Over 70 copyright lawsuits have been filed against AI companies in the US as of early 2026 — targeting OpenAI, Anthropic, Google, Meta, xAI, Perplexity, Stability AI, and others. Courts are expected to issue the first definitive fair use rulings in summer 2026.",
+      "The Bartz v. Anthropic case ($1.5B settlement, Sept 2025) established a critical precedent: training AI on legally acquired books = fair use. But downloading pirated books (LibGen, Z-Library) to train AI = NOT fair use. Anthropic downloaded 7+ million pirated books.",
+      "A shift toward licensing deals is underway: Disney invested $1B in OpenAI, Warner Music settled with AI startups, Universal Music partnered with NVIDIA. But smaller creators and independent artists cannot negotiate bespoke deals — the divide between large and small rights holders is growing."
+    ],
+    warning: "⚠ The Trump administration's AI Action Plan (2025) does NOT include protections for artists/creators whose work trains AI models — suggesting the legal battles will continue without regulatory intervention.",
+    depends: [
+      {name: "The entire public internet", role: "Source of scraped content"},
+      {name: "Publishers & content creators", role: "Licensing deals (increasingly required)"},
+      {name: "Pirate sites (historically)", role: "LibGen, Z-Library — now legally contested"}
+    ],
+    supplies: [
+      {name: "All major AI labs", role: "Pre-training corpus for language models"}
+    ]
+  },
+  xai: {
+    title: "xAI / Grok",
+    subtitle: "🇺🇸 Elon Musk's AI Lab — Now Owned by SpaceX",
+    type: "ai",
+    tags: [
+      {label: "Grok 4 · Grok 4 Heavy", cls: "tag-purple"},
+      {label: "SpaceX acquired xAI Feb 2 2026", cls: "tag-red"},
+      {label: "Grok 4.1 Fast — Feb 2026", cls: "tag-blue"},
+      {label: "US Dept of War contract", cls: "tag-warn"},
+      {label: "Grok 5 training Sep 2025", cls: "tag-orange"},
+      {label: "200,000 H100 Colossus cluster", cls: "tag-green"}
+    ],
+    risk: {level: "medium", pct: 48, label: "Competitive & Concentration Risk"},
+    facts: [
+      "MODEL ROADMAP: Grok 3 (Feb 2025): Chatbot Arena Elo 1402, 93.3% AIME 2025, 84.6% GPQA — trained on Colossus with 10x compute of Grok 2 using 200,000 H100s in Memphis. Grok 4 (Jul 9 2025): Grok 4 Heavy scored 50.7% on HLE (Humanity's Last Exam) — the highest of any model. Grok 4.1 Fast (Feb 2026): leads on finance (93.0%), coding (86%) vs Google Gemini Pro 3 and GPT 5.1. Grok 4.1 Fast beats both competitors on RAG-based enterprise tasks per xAI benchmarks. Grok 5 began training in September 2025 — Musk said 'I think it has a shot at being true AGI.'",
+      "On February 2, 2026, SpaceX announced it acquired xAI in an all-stock deal. This merges xAI's frontier AI capabilities with SpaceX's Starship, Starlink, and robotics operations. The deal gives SpaceX direct access to frontier AI for autonomous spacecraft, drone swarms, and satellite operations — and gives xAI access to SpaceX's enormous real-world sensor and telemetry data. xAI was valued at ~$50 billion at the time of acquisition.",
+      "In December 2025, xAI was selected by the US Department of War (formerly DoD) for Frontier AI use cases — giving 3 million military and civilian employees access to Grok via GenAI.mil at Impact Level 5 security clearance. xAI also struck deals with Saudi Arabia (HUMAIN partnership), El Salvador, and oracle cloud for infrastructure. Grok Imagine (video/audio API) and Grok Voice launched late 2025, competing directly with Sora and ElevenLabs."
+    ],
+    warning: "⚠ SpaceX acquiring xAI creates a uniquely vertically integrated AI+physical systems company — combining frontier AI with rockets, satellites, and humanoid robots (Optimus). No other entity has this combination. Grok 2 weights were open-sourced per Musk's 'open source the previous version' policy.",
+    depends: [
+      {name: "NVIDIA H100/H200", role: "200,000 H100s in Memphis Colossus cluster"},
+      {name: "xAI Colossus data center", role: "World's largest single-location GPU cluster"},
+      {name: "X (Twitter) platform", role: "Real-time data source — unique training signal"},
+      {name: "SpaceX Starlink", role: "Post-acquisition: satellite data + global infra"}
+    ],
+    supplies: [
+      {name: "X Premium / SuperGrok users", role: "Grok assistant on X platform"},
+      {name: "US Government / Military", role: "GenAI.mil — 3M DoW employees"},
+      {name: "Enterprise via API", role: "Grok 4.1 Fast API, Grok Imagine, DeepSearch"},
+      {name: "SpaceX operations", role: "AI for autonomous spacecraft and Starship"}
+    ]
+  },
+  aws: {
+    title: "Amazon Web Services (AWS)",
+    subtitle: "🇺🇸 World's Largest Cloud — Anthropic's Home",
+    type: "infra",
+    tags: [
+      {label: "$200B CapEx 2026", cls: "tag-red"},
+      {label: "#1 Cloud 31% market share", cls: "tag-blue"},
+      {label: "$142B annualized revenue", cls: "tag-green"},
+      {label: "Trainium 3 custom chip", cls: "tag-orange"},
+      {label: "Anthropic strategic partner", cls: "tag-warn"}
+    ],
+    risk: {level: "low", pct: 22, label: "Infrastructure Concentration Risk"},
+    facts: [
+      "AWS is the world's largest cloud provider with 38 regions, 100+ Availability Zones across 27 countries and $142 billion annualized revenue as of Q4 2025 — growing 20.2% YoY. For 2026, Amazon has committed $200 billion in capex, the largest single-year infrastructure investment in corporate history. AWS has a $195 billion committed customer backlog it cannot serve fast enough.",
+      "AWS is Anthropic's primary strategic investor and cloud infrastructure partner. Anthropic's Claude API runs on AWS. Amazon's custom AI chips — Trainium (for training) and Inferentia (for inference) — are increasingly used for cost-efficient AI workloads, reducing dependence on NVIDIA. Trainium 3 launched in 2025 with 3x better performance-per-dollar than H100.",
+      "AWS is opening a new Saudi Arabia region ($5.3B investment, 2026), European Sovereign Cloud in Germany (€7.8B), and Chile region ($4B+). Also building 'Project Rainier' — a 400,000 Trainium2 chip cluster for Anthropic's exclusive use. AWS CEO Andy Jassy: 'AI capacity is being monetized as fast as we can install it.'"
+    ],
+    warning: "⚠ Microsoft Azure is catching up fast: Azure grew 40% YoY vs AWS's 20% in Q3 2025, largely driven by OpenAI integration. AWS risks losing its #1 position to Azure if the OpenAI/Microsoft ecosystem compounds. Google Cloud growing fastest at 32-48% YoY.",
+    depends: [
+      {name: "NVIDIA", role: "H100/H200/Blackwell for AI training clusters"},
+      {name: "Amazon Trainium/Inferentia", role: "Custom chips — reducing NVIDIA dependency"},
+      {name: "SK Hynix / Samsung", role: "HBM memory for GPU and custom chip systems"},
+      {name: "Power infrastructure", role: "3.8 GW added in 2025 — power is the bottleneck"}
+    ],
+    supplies: [
+      {name: "Anthropic", role: "Primary cloud host + strategic investor"},
+      {name: "Enterprises globally", role: "SageMaker, Bedrock, EC2 GPU instances"},
+      {name: "Startups", role: "Bedrock — access to Claude, Llama, and other models via API"}
+    ]
+  },
+  azure: {
+    title: "Microsoft Azure",
+    subtitle: "🇺🇸 OpenAI's Exclusive Cloud — Fastest Growing",
+    type: "infra",
+    tags: [
+      {label: "$145B CapEx 2026 run-rate", cls: "tag-red"},
+      {label: "Azure Maia 100 custom chip", cls: "tag-orange"},
+      {label: "40% YoY growth Q3 2025", cls: "tag-green"},
+      {label: "$80B Azure backlog unfulfilled", cls: "tag-warn"},
+      {label: "OpenAI exclusive partner", cls: "tag-blue"},
+      {label: "400+ data centers globally", cls: "tag-blue"}
+    ],
+    risk: {level: "low", pct: 20, label: "Infrastructure Risk"},
+    facts: [
+      "Microsoft Azure is the fastest-growing major cloud provider, at 39-40% YoY growth in 2025 — far outpacing AWS (20%) and Google Cloud (32%). This is almost entirely driven by the OpenAI partnership. Azure has $80 billion in unfulfilled Azure orders due to power constraints — demand is outpacing their $145B+ annual build-out rate. Microsoft spent $37.5 billion in Q1 FY2026 alone on AI infrastructure.",
+      "Microsoft's Azure Maia 100 is a custom AI accelerator deployed across its data centers, interconnected by 120,000 miles of dedicated fiber on an AI Wide Area Network. Fairwater AI campuses (Atlanta operational Oct 2025, Wisconsin early 2026) use closed-loop liquid cooling that eliminates water consumption — solving the sustainability problem that plagues other data centers.",
+      "Microsoft has 70+ Azure regions and 400+ data centers globally. The 'Prometheus' supercluster in Ohio reaches 1 GW capacity in 2026, making it one of the world's first gigawatt-scale AI data centers. Target: 10+ GW total capacity by end of 2026. Microsoft's AI business is already larger than some of its established franchises — AI contributed 16 percentage points to Azure's 33% cloud growth."
+    ],
+    warning: "⚠ Azure and OpenAI are deeply intertwined — OpenAI's entire consumer and API infrastructure runs on Azure. If the OpenAI partnership fractured (Musk lawsuit, governance issues), Azure's AI growth thesis would be severely impacted.",
+    depends: [
+      {name: "NVIDIA", role: "Blackwell B200/GB200 — massive allocation"},
+      {name: "OpenAI", role: "GPT-5.2, o3-pro, Sora — exclusive Azure deployment"},
+      {name: "Azure Maia 100", role: "Custom chip reducing per-token inference costs"},
+      {name: "Nuclear / renewable power", role: "Three Mile Island restart — powering AI campuses"}
+    ],
+    supplies: [
+      {name: "OpenAI", role: "Exclusive cloud infrastructure — all ChatGPT runs on Azure"},
+      {name: "Enterprise Microsoft 365", role: "Copilot AI features for 500M+ Office users"},
+      {name: "Developers globally", role: "Azure AI Foundry — model hub with GPT, Llama, Mistral"}
+    ]
+  },
+  gcp: {
+    title: "Google Cloud Platform (GCP)",
+    subtitle: "🇺🇸 Fastest Growing Cloud — TPU Powerhouse",
+    type: "infra",
+    tags: [
+      {label: "$175-185B CapEx 2026", cls: "tag-red"},
+      {label: "48% revenue growth Q4 2025", cls: "tag-green"},
+      {label: "$240B cloud backlog", cls: "tag-blue"},
+      {label: "TPU v5 pods — Google-exclusive", cls: "tag-orange"},
+      {label: "78% Gemini cost reduction 2025", cls: "tag-green"}
+    ],
+    risk: {level: "low", pct: 18, label: "Infrastructure Risk"},
+    facts: [
+      "Google Cloud revenue grew 48% YoY in Q4 2025 to $17.7 billion — the fastest of any major cloud provider that quarter. Google's cloud backlog surged 55% sequentially to $240 billion. Alphabet has revised its 2026 capex estimate upward 3 times, now at $175-185 billion, doubling down on Gemini, Vertex AI, and cloud expansion. Google's AI costs have fallen 78% over 2025 through model optimization.",
+      "GCP's unique advantage is TPU v5 pod infrastructure — purpose-built tensor processing units available only on Google Cloud. These give Google a compute efficiency advantage for Gemini inference that no competitor can replicate. Vertex AI (Google's enterprise AI platform) integrates Gemini 3 Pro, Gemini Deep Think, Llama 4, and 150+ third-party models.",
+      "Google Cloud expanded to 42 regions with 127 Availability Zones in 2025. New regions launched in Sweden, South Africa, Mexico, with Kuwait, Malaysia, Thailand, and Turkey ($2B 10-year commitment) underway. Google is also the cloud partner for Gemini 3 Pro API — the highest-rated model on LMArena as of Feb 2026."
+    ],
+    warning: "🔵 Google is in an unusual position: their own Gemini models compete directly with the third-party models they host on Vertex AI. This creates a subtle conflict — they need to host OpenAI/Anthropic models to attract customers, but those models compete with their own.",
+    depends: [
+      {name: "NVIDIA", role: "H100/Blackwell for non-TPU training and inference"},
+      {name: "TSMC", role: "Manufactures Google's TPU v5 chips"},
+      {name: "Power infrastructure", role: "Nuclear and renewable deals — key constraint"},
+      {name: "Kairos Power (nuclear)", role: "Small modular reactor commitment for data centers"}
+    ],
+    supplies: [
+      {name: "Enterprises", role: "Vertex AI — 650M+ Gemini monthly active users"},
+      {name: "Anthropic (via Vertex)", role: "Anthropic model API available on Vertex AI"},
+      {name: "Researchers", role: "TPU Research Cloud — free TPU access for academics"}
+    ]
+  },
+  colossus: {
+    title: "xAI Colossus",
+    subtitle: "🇺🇸 The World's Largest Single-Location GPU Cluster",
+    type: "infra",
+    tags: [
+      {label: "200,000 H100s Memphis TN", cls: "tag-red"},
+      {label: "Expanding to 1M GPUs 2026", cls: "tag-warn"},
+      {label: "SpaceX-owned post Feb 2026", cls: "tag-purple"},
+      {label: "Single RDMA fabric", cls: "tag-blue"}
+    ],
+    risk: {level: "medium", pct: 55, label: "Single-Site Concentration Risk"},
+    facts: [
+      "The Colossus supercluster in Memphis, Tennessee launched in July 2024 with 100,000 liquid-cooled H100 GPUs on a single RDMA fabric — claimed to be the most powerful AI training cluster in the world at the time. By early 2025 it had expanded to 200,000 H100s, used to train Grok 3 with '10x compute' of previous models.",
+      "xAI is planning to expand Colossus to 1 million GPUs by late 2026, which would make it by far the largest AI training cluster ever built. After SpaceX's acquisition of xAI (Feb 2 2026), Colossus is now a SpaceX asset — potentially used for AI training for autonomous spacecraft, Starship navigation, and Optimus humanoid robots.",
+      "Colossus represents a different infrastructure model than the hyperscalers — rather than distributed global data centers, it is a single massive concentrated cluster. This gives better GPU interconnect bandwidth (critical for large model training) but creates a single point of failure."
+    ],
+    warning: "⚠ All of Grok's training compute is at one location. A natural disaster, power failure, or other disruption in Memphis would halt all xAI training. The planned 1M GPU expansion will require enormous power — likely nuclear or gas, raising environmental concerns.",
+    depends: [
+      {name: "NVIDIA H100/H200", role: "200K H100s — one of NVIDIA's largest single customers"},
+      {name: "Memphis power grid", role: "Enormous power draw — dedicated power deals required"},
+      {name: "Liquid cooling infrastructure", role: "100% liquid cooled — no air cooling at this scale"}
+    ],
+    supplies: [
+      {name: "xAI / Grok models", role: "All Grok model training runs"},
+      {name: "SpaceX (post-acquisition)", role: "AI training for Starship, Starlink, Optimus"}
+    ]
+  },
+  coreweave: {
+    title: "CoreWeave & NeoClouds",
+    subtitle: "🇺🇸 AI-Native Cloud — The New GPU Rental Market",
+    type: "infra",
+    tags: [
+      {label: "IPO 2026 — NVIDIA-backed", cls: "tag-blue"},
+      {label: "OpenAI $11.9B contract", cls: "tag-warn"},
+      {label: "Lambda · Crusoe · Nebius", cls: "tag-green"},
+      {label: "Pure-play GPU rental", cls: "tag-orange"},
+      {label: "Fills gap hyperscalers can't", cls: "tag-blue"}
+    ],
+    risk: {level: "medium", pct: 45, label: "Business Model & Competition Risk"},
+    facts: [
+      "CoreWeave is a NVIDIA-backed 'neocloud' — a pure-play GPU rental company that unlike AWS/Azure/GCP, offers only GPU compute with no other cloud services. IPO expected in 2026. In 2025, OpenAI signed an $11.9 billion contract with CoreWeave for GPU compute — one of the largest cloud contracts in history, providing OpenAI with a hedge against Microsoft Azure dependency.",
+      "The neocloud category (CoreWeave, Lambda, Crusoe, Nebius, IREN) emerged because hyperscalers have 30-week+ GPU lead times and cap allocation for new customers. Neoclouds specialize in fast GPU delivery with more flexible contracts. They're filling the gap between what hyperscalers can deliver and what AI startups and researchers need urgently.",
+      "NVIDIA has a strategic investment in CoreWeave — giving NVIDIA a downstream stake in GPU utilization beyond just selling chips. CoreWeave operates hundreds of thousands of NVIDIA GPUs. Lambda (private, gearing up for 2026 IPO) and Crusoe (carbon-negative compute) are close competitors. Combined neocloud market is valued at $50+ billion as of early 2026."
+    ],
+    warning: "⚠ CoreWeave's entire business model depends on NVIDIA — it's essentially a heavily leveraged bet on GPU demand continuing to grow. If inference efficiency improvements reduce GPU demand growth, or if AMD/custom chips gain traction, CoreWeave's margins compress rapidly.",
+    depends: [
+      {name: "NVIDIA", role: "Strategic investor — entire fleet is NVIDIA GPUs"},
+      {name: "OpenAI", role: "$11.9B contract — largest single customer"},
+      {name: "Power and real estate", role: "Data center buildout competing with hyperscalers"}
+    ],
+    supplies: [
+      {name: "OpenAI", role: "GPU compute for inference — hedge vs Azure"},
+      {name: "AI startups and researchers", role: "On-demand H100/H200/B200 rental"},
+      {name: "Enterprise AI", role: "Flexible compute without hyperscaler lock-in"}
+    ]
+  },
+  datacenter: {
+    title: "Data Center Infrastructure",
+    subtitle: "🏗️ Broadcom · Equinix · Digital Realty · QTS",
+    type: "infra",
+    tags: [
+      {label: "Broadcom networking chips", cls: "tag-blue"},
+      {label: "Equinix — 260+ colocation sites", cls: "tag-green"},
+      {label: "Digital Realty — REIT leader", cls: "tag-purple"},
+      {label: "Power bottleneck 2026+", cls: "tag-red"},
+      {label: "Nuclear partnerships", cls: "tag-warn"}
+    ],
+    risk: {level: "high", pct: 65, label: "Power & Land Availability Risk"},
+    facts: [
+      "Broadcom is the critical enabler of AI data center networking — their Tomahawk 5 and Jericho3-AI switches provide the 51.2 Tbps bandwidth required for GPU-to-GPU communication in massive clusters. Every hyperscaler (AWS, Azure, GCP) and neocloud uses Broadcom networking silicon. Broadcom also supplies custom AI ASICs to Google (TPU co-design) and others.",
+      "Equinix operates 260+ data centers globally across 71 metros — the world's largest colocation provider. Digital Realty Trust is the largest data center REIT ($70B+ market cap). QTS Realty (acquired by Blackstone) specializes in hyperscale AI facilities. These companies own the physical real estate and power infrastructure that AI compute depends on.",
+      "The AI infrastructure boom has created unprecedented demand for data center space, power, and cooling. Hyperscalers are signing 10-20 year power purchase agreements directly with nuclear plants (Microsoft/Constellation, Google/Kairos, Amazon/Talen Energy). Power availability — not chip supply — is becoming the binding constraint on AI compute growth in 2026."
+    ],
+    warning: "⚠ Data center power demand is growing faster than grid capacity. Microsoft's Three Mile Island restart (20-year PPA) and Amazon's $650M Talen Energy nuclear deal show the severity of the power crisis. New data centers can wait 3-5 years for grid connection.",
+    depends: [
+      {name: "TSMC", role: "Manufactures Broadcom networking chips"},
+      {name: "Nuclear/renewable power", role: "Microsoft/Constellation, Google/Kairos, Amazon/Talen"},
+      {name: "Land & permitting", role: "Rural sites with grid access — increasingly scarce"},
+      {name: "NVIDIA", role: "Data centers built around GPU infrastructure"}
+    ],
+    supplies: [
+      {name: "AWS, Azure, GCP", role: "Colocation, power, networking for hyperscale AI"},
+      {name: "CoreWeave, Lambda, Crusoe", role: "GPU cloud infrastructure"},
+      {name: "OpenAI, Anthropic, xAI", role: "Physical infrastructure for training clusters"},
+      {name: "Enterprise AI", role: "On-premise and hybrid cloud deployments"}
+    ]
+  },
+  utilities: {
+    title: "Traditional Utilities",
+    subtitle: "⚡ Dominion · Entergy · NextEra · Black Hills",
+    type: "energy",
+    tags: [
+      {label: "Dominion 47.1 GW VA requests", cls: "tag-red"},
+      {label: "Entergy building 1.5 GW gas", cls: "tag-orange"},
+      {label: "NextEra 6.2 GW renewables", cls: "tag-green"},
+      {label: "ERCOT 40+ GW TX by 2028", cls: "tag-warn"},
+      {label: "3-5 year grid wait times", cls: "tag-red"}
+    ],
+    risk: {level: "critical", pct: 85, label: "Grid Capacity & Aging Infrastructure"},
+    facts: [
+      "Traditional utility providers are struggling to meet AI data center demand. Dominion Energy in Virginia has received 47.1 GW of data center power requests — equivalent to powering 35 million homes. The Virginia grid is becoming saturated. Entergy in Louisiana/Texas is building 1.5 GW of new natural gas plants to supply Meta's $10 billion AI data center.",
+      "70% of the US power grid was built between the 1950s-1970s and is approaching end of life cycle. The infrastructure was never designed for the concentrated power loads that AI data centers require. A single GB200 rack draws 132kW — equivalent to 100+ homes. New data center connections now face 3-5 year wait times for grid hookups in most regions.",
+      "NextEra Energy (owns Florida Power & Light) is developing 6.2 GW of renewable capacity for data centers. ERCOT (Texas grid) projects data center demand will exceed 40 GW by 2028 — a 5x increase from 2023. The grid bottleneck is forcing hyperscalers to bypass utilities entirely with behind-the-meter solutions."
+    ],
+    warning: "⚠ The utility grid was built for residential/commercial load, not concentrated AI compute. Peak data center power density can reach 150-200 kW per rack — 50x higher than traditional data centers. The grid physically cannot scale fast enough.",
+    depends: [
+      {name: "Fossil fuel plants", role: "Coal and natural gas — still 60% of US grid"},
+      {name: "Renewables (limited)", role: "Wind/solar cannot provide 24/7 baseload yet"},
+      {name: "Transmission infrastructure", role: "Aging grid — built 50-70 years ago"}
+    ],
+    supplies: [
+      {name: "Traditional data centers", role: "Legacy grid-connected facilities"},
+      {name: "Smaller AI companies", role: "Cannot afford dedicated power deals"},
+      {name: "Regional cloud providers", role: "Non-hyperscale infrastructure"}
+    ]
+  },
+  nuclear: {
+    title: "Nuclear Power",
+    subtitle: "☢️ Constellation · Kairos · Talen Energy · SMRs",
+    type: "energy",
+    tags: [
+      {label: "Microsoft Three Mile Island", cls: "tag-blue"},
+      {label: "Google Kairos SMRs", cls: "tag-green"},
+      {label: "Amazon Talen $650M deal", cls: "tag-warn"},
+      {label: "24/7 baseload carbon-free", cls: "tag-green"},
+      {label: "20-year power agreements", cls: "tag-purple"}
+    ],
+    risk: {level: "medium", pct: 45, label: "Regulatory & Public Opposition Risk"},
+    facts: [
+      "Nuclear power has become the preferred solution for hyperscalers seeking carbon-free 24/7 baseload power. Microsoft signed a 20-year power purchase agreement with Constellation Energy to restart Three Mile Island Unit 1 (shut down in 2019) — renamed the Crane Clean Energy Center. This will provide 835 MW exclusively for Microsoft Azure data centers starting 2028.",
+      "Google partnered with Kairos Power to develop small modular reactors (SMRs) for data center power. SMRs are factory-built, safer than traditional reactors, and can be deployed faster. Amazon paid $650 million to acquire a data center campus co-located with Talen Energy's Susquehanna nuclear plant in Pennsylvania — securing direct access to 960 MW of nuclear power.",
+      "Small modular reactors (SMRs) are the future: Kairos Power (Google), NuScale (multiple utilities), TerraPower (Bill Gates), X-energy. These reactors are 50-300 MW each (vs 1,000+ MW for traditional plants), can be mass-produced, and have passive safety systems. Regulatory approval is the main bottleneck — NRC review takes 3-5 years."
+    ],
+    warning: "🔵 Nuclear provides carbon-free baseload power, but faces NIMBY opposition and complex permitting. SMRs promise faster deployment, but first commercial units won't be online until 2027-2028. Hyperscalers are betting billions that regulators will approve them.",
+    depends: [
+      {name: "Nuclear fuel supply", role: "Enriched uranium — mostly Russian/Kazakh supply"},
+      {name: "NRC approval", role: "US Nuclear Regulatory Commission — slow licensing"},
+      {name: "Public acceptance", role: "NIMBY concerns and Fukushima/Chernobyl legacy"}
+    ],
+    supplies: [
+      {name: "Microsoft Azure", role: "Three Mile Island restart — 835 MW dedicated"},
+      {name: "Google Cloud", role: "Kairos SMRs for data center power"},
+      {name: "Amazon AWS", role: "Talen Energy Susquehanna — 960 MW nuclear"},
+      {name: "Future AI infrastructure", role: "SMRs expected to power next-gen mega data centers"}
+    ]
+  },
+  onsite: {
+    title: "On-Site Power Generation",
+    subtitle: "🔋 Behind-the-Meter · Natural Gas · Solar · Fuel Cells",
+    type: "energy",
+    tags: [
+      {label: "33% plan on-site by 2030", cls: "tag-warn"},
+      {label: "Bloom Energy $5B deal", cls: "tag-green"},
+      {label: "Natural gas now baseload", cls: "tag-orange"},
+      {label: "Bypassing grid entirely", cls: "tag-blue"},
+      {label: "Solar + battery backup", cls: "tag-green"}
+    ],
+    risk: {level: "medium", pct: 50, label: "Emissions & Permitting Risk"},
+    facts: [
+      "One-third of hyperscalers and colocation providers plan to bring power production entirely on-site by 2030, bypassing the grid. This 'behind-the-meter' (BTM) approach uses natural gas turbines, fuel cells, and solar+battery systems located directly at the data center. Meta, Microsoft, and Amazon are all piloting BTM solutions.",
+      "Bloom Energy signed a $5 billion partnership to supply solid oxide fuel cell systems for AI data centers. These fuel cells run on natural gas and are more efficient than turbines (60% vs 40% efficiency). They provide 24/7 power without grid connection. Natural gas turbines — once used only for backup power — are now being deployed as primary baseload generation for data centers.",
+      "On-site solar + battery storage is viable for some locations but faces intermittency challenges. A 132kW GB200 rack running 24/7 requires enormous battery capacity to bridge nighttime. Most on-site deployments combine solar with natural gas backup. The environmental trade-off: on-site generation avoids grid strain but increases direct emissions unless powered by renewables or nuclear."
+    ],
+    warning: "⚠ On-site natural gas generation creates a carbon problem. While hyperscalers pledge 'carbon neutral' goals, BTM gas plants directly contradict those commitments. The industry is betting that SMRs and renewable hydrogen will replace gas by 2030 — a risky assumption.",
+    depends: [
+      {name: "Natural gas supply", role: "Pipeline access and fuel supply"},
+      {name: "Equipment manufacturers", role: "Bloom Energy, Caterpillar, GE turbines"},
+      {name: "Local permitting", role: "Air quality permits — easier than grid connection"},
+      {name: "Solar panel manufacturers", role: "For hybrid on-site renewables"}
+    ],
+    supplies: [
+      {name: "Meta AI infrastructure", role: "Piloting BTM fuel cells and solar"},
+      {name: "Microsoft & Amazon", role: "Hybrid on-site + grid + nuclear strategies"},
+      {name: "CoreWeave & neoclouds", role: "Fast deployment without grid wait times"},
+      {name: "Edge AI data centers", role: "Distributed compute locations"}
+    ]
+  },
+  space: {
+    title: "Space-Based Data Centers",
+    subtitle: "🛰️ SpaceX · Axiom · Starcloud · Google Suncatcher",
+    type: "energy",
+    tags: [
+      {label: "SpaceX 1M satellites filed", cls: "tag-purple"},
+      {label: "Axiom 2 nodes launched Jan 2026", cls: "tag-green"},
+      {label: "Starcloud 88K constellation", cls: "tag-blue"},
+      {label: "Solar 8x more productive", cls: "tag-green"},
+      {label: "By 2035: most new DCs in orbit?", cls: "tag-warn"}
+    ],
+    risk: {level: "high", pct: 70, label: "Launch Cost & Kessler Syndrome Risk"},
+    facts: [
+      "Space-based data centers are no longer science fiction — they're in active deployment. Axiom Space successfully launched the first two orbital data center nodes to low-Earth orbit on January 11, 2026. Starcloud launched a satellite with NVIDIA H100 GPU in 2025, became the first company to train an LLM in space and run Google Gemini in orbit. SpaceX filed with the FCC on Feb 3, 2026 for up to 1 million orbital data center satellites operating between 500-2,000 km altitude.",
+      "The power advantage is enormous: solar panels in the right orbit can be up to 8x more productive than on Earth, producing power nearly continuously. No water needed for cooling (space is cold). No land use conflicts, zoning battles, or grid connection wait times. SpaceX claims their constellation would provide 'hundreds of GW of compute in space' connected via Starlink's optical links (200 Gbps, upgrading to 1 Tbps).",
+      "Other major players: Starcloud filed for 88,000 satellites on Feb 3, 2026. Blue Origin's TeraWave constellation (~5,400 satellites) for data center networking. Google Project Suncatcher plans to launch two test satellites with AI processing chips in 2027. China announced a 200,000-satellite constellation for state-coordinated orbital processing. Experts predict most new data centers could be in orbit within 10 years if launch costs drop to ~$200/kg (currently $1,000-$20,000/kg)."
+    ],
+    warning: "⚠ KESSLER SYNDROME RISK: There are currently only 14,518 active satellites in orbit. Adding 1 million would massively increase collision risk. A single collision could trigger a chain reaction of debris that makes entire orbital zones unusable. The space data center race could make low-Earth orbit a junkyard.",
+    depends: [
+      {name: "SpaceX Starship", role: "Low-cost heavy lift — must reach $200/kg"},
+      {name: "Starlink optical network", role: "200 Gbps-1 Tbps satellite interconnect"},
+      {name: "Radiation-hardened chips", role: "GPUs that survive cosmic radiation"},
+      {name: "Solar panel manufacturers", role: "High-efficiency space-grade solar arrays"}
+    ],
+    supplies: [
+      {name: "Future AI training", role: "Infinite solar power for compute"},
+      {name: "Global edge inference", role: "Low-latency AI from orbit"},
+      {name: "Climate-neutral AI", role: "Bypasses Earth's power grid entirely"},
+      {name: "Space exploration AI", role: "SpaceX Starship, NASA missions, satellite ops"}
+    ]
+  }
+};
+
+let activeNode = null;
+
+function showNode(id) {
+  const data = nodeData[id];
+  if (!data) return;
+
+  // Update active state
+  if (activeNode) {
+    const prev = document.getElementById('node-' + activeNode);
+    if (prev) prev.style.opacity = '1';
+  }
+  activeNode = id;
+
+  // Update panel header
+  const header = document.getElementById('panel-header');
+  const typeLabels = {materials: 'RAW MATERIALS', chips: 'EQUIPMENT & CHIPS', ai: 'AI LABS', data: 'DATA & LABOR', infra: 'CLOUD & INFRASTRUCTURE', energy: 'ENERGY & POWER'};
+  header.innerHTML = `
+    <div class="panel-title">${typeLabels[data.type] || 'NODE DETAIL'}</div>
+    <div class="panel-name">${data.title}</div>
+    <div class="panel-sub">${data.subtitle}</div>
+  `;
+
+  // Build panel body
+  let html = '';
+
+  // Tags
+  if (data.tags && data.tags.length > 0) {
+    html += `<div class="section">
+      <div class="section-label">Role & Status</div>
+      <div class="tags">`;
+    data.tags.forEach(t => {
+      html += `<span class="tag ${t.cls}">${t.label}</span>`;
+    });
+    html += `</div></div>`;
+  }
+
+  // Risk meter
+  if (data.risk) {
+    const riskClass = {critical: 'risk-critical', high: 'risk-high', medium: 'risk-medium', low: 'risk-low'}[data.risk.level];
+    html += `<div class="section">
+      <div class="section-label">${data.risk.label}</div>
+      <div class="risk-bar"><div class="risk-fill ${riskClass}" style="width:${data.risk.pct}%"></div></div>
+      <div class="risk-labels"><span>${data.risk.level.toUpperCase()}</span><span>${data.risk.pct}%</span></div>
+    </div>`;
+  }
+
+  html += '<div class="divider"></div>';
+
+  // Key facts
+  if (data.facts && data.facts.length > 0) {
+    html += `<div class="section">
+      <div class="section-label">Key Facts</div>`;
+    data.facts.forEach(f => {
+      html += `<div class="key-fact">${f}</div>`;
+    });
+    html += `</div>`;
+  }
+
+  // Warning/note
+  if (data.warning) {
+    html += `<div class="warning-fact">${data.warning}</div>`;
+  }
+
+  html += '<div class="divider"></div>';
+
+  // Dependencies
+  if (data.depends && data.depends.length > 0) {
+    html += `<div class="section">
+      <div class="section-label">Depends On</div>
+      <div class="dep-list">`;
+    data.depends.forEach(d => {
+      html += `<div class="dep-item">
+        <span class="dep-arrow">↗</span>
+        <span class="dep-name">${d.name}</span>
+        <span class="dep-role">${d.role}</span>
+      </div>`;
+    });
+    html += `</div></div>`;
+  }
+
+  // Supplies
+  if (data.supplies && data.supplies.length > 0) {
+    html += `<div class="section">
+      <div class="section-label">Supplies To</div>
+      <div class="dep-list">`;
+    data.supplies.forEach(d => {
+      html += `<div class="dep-item">
+        <span class="dep-arrow" style="color:#10b981">→</span>
+        <span class="dep-name">${d.name}</span>
+        <span class="dep-role">${d.role}</span>
+      </div>`;
+    });
+    html += `</div></div>`;
+  }
+
+  document.getElementById('panel-body').innerHTML = html;
+}
+
+function setLayer(layer) {
+  // Update tab styles
+  document.querySelectorAll('.layer-tab').forEach(t => t.classList.remove('active'));
+  event.target.classList.add('active');
+
+  // Show/hide elements
+  const lines = document.querySelectorAll('line[data-layer], path[data-layer]');
+  lines.forEach(l => {
+    if (layer === 'all' || l.getAttribute('data-layer') === layer) {
+      l.style.opacity = '1';
+    } else {
+      l.style.opacity = '0.05';
+    }
+  });
+
+  // Dim irrelevant nodes
+  const nodeMap = {
+    materials: ['china', 'congo', 'vietnam', 'australia'],
+    chips: ['usa-cymer', 'asml', 'tsmc', 'smic', 'hynix', 'huawei', 'nvidia'],
+    ai: ['nvidia', 'openai', 'anthropic', 'google', 'opensource', 'chinailabs', 'xai'],
+    data: ['scaleai', 'webdata', 'openai', 'anthropic', 'google'],
+    infra: ['aws', 'azure', 'gcp', 'colossus', 'coreweave', 'datacenter', 'nvidia', 'xai'],
+    energy: ['utilities', 'nuclear', 'onsite', 'space']
+  };
+
+  const allNodes = ['china', 'congo', 'vietnam', 'australia', 'usa-cymer', 'asml', 'tsmc', 'smic', 'hynix', 'huawei', 'nvidia', 'openai', 'anthropic', 'google', 'scaleai', 'webdata', 'opensource', 'chinailabs', 'xai', 'aws', 'azure', 'gcp', 'colossus', 'coreweave', 'datacenter', 'utilities', 'nuclear', 'onsite', 'space'];
+
+  if (layer === 'all') {
+    allNodes.forEach(n => {
+      const el = document.getElementById('node-' + n);
+      if (el) el.style.opacity = '1';
+    });
+  } else {
+    const active = nodeMap[layer] || [];
+    allNodes.forEach(n => {
+      const el = document.getElementById('node-' + n);
+      if (el) el.style.opacity = active.includes(n) ? '1' : '0.15';
+    });
+  }
+}
+
+// Add hover tooltips
+document.querySelectorAll('.node-circle').forEach(node => {
+  node.addEventListener('mouseenter', (e) => {
+    const id = node.id.replace('node-', '');
+    const data = nodeData[id];
+    if (!data) return;
+    const tip = document.getElementById('tooltip');
+    tip.textContent = data.title + ' — Click for details';
+    tip.style.opacity = '1';
+  });
+  node.addEventListener('mousemove', (e) => {
+    const tip = document.getElementById('tooltip');
+    const rect = document.querySelector('.map-area').getBoundingClientRect();
+    tip.style.left = (e.clientX - rect.left + 12) + 'px';
+    tip.style.top = (e.clientY - rect.top - 30) + 'px';
+  });
+  node.addEventListener('mouseleave', () => {
+    document.getElementById('tooltip').style.opacity = '0';
+  });
+});
+</script>
+</body>
+</html>
